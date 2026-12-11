@@ -19,7 +19,7 @@ import net.minecraft.client.Minecraft;
  * The standalone mod_StorageSpaces zip must not be installed next to this one (its classes have the same
  * names); if it is, this plugin leaves Storage Spaces to it and says so in chat.
  */
-public class mod_KirmodStorageSpaces extends KirBaseMod
+public class mod_KirmodStorageSpaces extends KirStorageBaseMod
 {
     public static final KirPlugin PLUGIN = new KirPlugin("Storage Spaces", "1.3", "Storage Spaces, built into Kirmod: name areas that hold chests and see what is in them. I opens its own screen, or set it up here.", 54)
     {
