@@ -7,7 +7,7 @@ Storage Spaces is a Kirmod plugin and follows Kirmod's own multi-version layout 
 as Kirmod Extras does: the sources in src/ are shared by every version and written against 1.3.2's MCP names, and
 each version may lay files of its own over them. The build folder gets:
 
-- kirmod/: Kirmod laid out for the same version by Kirmod's own ci/layout.py (without OptiFine). Its src/ is what
+- kirmod/: Kirmod laid out for the same version by Kirmod's own ci/layout.py. Its src/ is what
   Storage Spaces compiles against ("libraries": compiled, never shipped), so it always builds against the Kirmod of
   that version, with that version's KirCompat, KirBaseMod, Kir*Base classes and KirNames.
 - patches/: Kirmod's patches for the version (Tessellator's constructor made protected for KirTessellator, and
@@ -249,7 +249,7 @@ def main():
     os.makedirs(out)
 
     # Kirmod for this version, to compile against. Its own layout fails if its reflected names don't resolve.
-    subprocess.check_call([sys.executable, os.path.join(kirmod, 'ci', 'layout.py'), args.version, '--no-optifine',
+    subprocess.check_call([sys.executable, os.path.join(kirmod, 'ci', 'layout.py'), args.version,
                            '--out', os.path.join(out, 'kirmod')])
     libs = os.path.join(out, 'kirmod', 'src')
 
