@@ -40,7 +40,7 @@ public class KirStorageMenuKey extends KirModule
     public String[] getTooltip()
     {
         return new String[] {
-            "Which screen the Storage Spaces key (" + KirHotkey.keyName(StorageSpacesMod.KEY_MENU.keyCode) + ", see Hotkeys) opens.",
+            "Which screen the Storage Spaces key (" + KirHotkey.keyName(KirCompat.keyCode(StorageSpacesMod.KEY_MENU)) + ", see Hotkeys) opens.",
             describeValue("Own Screen", "Storage Spaces' screen with its item lists and charts, as before."),
             describeValue("Kirmod", "this tab of Kirmod's settings."),
             note("\"Open Storage Spaces Screen\" above always opens Storage Spaces' screen.")

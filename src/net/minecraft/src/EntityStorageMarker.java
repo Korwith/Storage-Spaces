@@ -53,8 +53,21 @@ public class EntityStorageMarker extends Entity
         return false;
     }
 
+    /* Drawn at full brightness. Each version overrides one of these and ignores the others: getBrightnessForRender
+       from 1.2, getEntityBrightnessForRender in 1.0 and 1.1, and getEntityBrightness in Beta 1.7.3 (no lightmap). */
+
     public int getBrightnessForRender(float partialTicks)
     {
         return 0xF000F0;
+    }
+
+    public int getEntityBrightnessForRender(float partialTicks)
+    {
+        return 0xF000F0;
+    }
+
+    public float getEntityBrightness(float partialTicks)
+    {
+        return 1.0F;
     }
 }

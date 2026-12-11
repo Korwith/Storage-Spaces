@@ -35,18 +35,18 @@ public class GuiStorageName extends GuiScreen
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         String old = name != null ? name.getText() : StorageData.uniqueName("Storage");
-        name = new GuiTextField(fontRenderer, px + 10, py + 30, pw - 20, 16);
-        name.setMaxStringLength(40);
+        name = new GuiTextField(mc.fontRenderer, px + 10, py + 30, pw - 20, 16);
+        KirCompat.setMaxLength(name, 40);
         name.setText(old);
         name.setFocused(true);
-        controlList.clear();
+        KirCompat.buttons(this).clear();
         int bw = (pw - 20 - 8) / 3;
-        controlList.add(new StorageUI.ThemedButton(0, px + 10, py + ph - 52, pw - 20, 20, "Shrink to Containers"));
-        controlList.add(new StorageUI.ThemedButton(1, px + 10, py + ph - 28, bw, 20, "Create"));
-        controlList.add(new StorageUI.ThemedButton(2, px + 10 + bw + 4, py + ph - 28, bw, 20, "Reselect"));
-        controlList.add(new StorageUI.ThemedButton(3, px + 10 + (bw + 4) * 2, py + ph - 28, bw, 20, "Cancel"));
+        KirCompat.buttons(this).add(new StorageUI.ThemedButton(0, px + 10, py + ph - 52, pw - 20, 20, "Shrink to Containers"));
+        KirCompat.buttons(this).add(new StorageUI.ThemedButton(1, px + 10, py + ph - 28, bw, 20, "Create"));
+        KirCompat.buttons(this).add(new StorageUI.ThemedButton(2, px + 10 + bw + 4, py + ph - 28, bw, 20, "Reselect"));
+        KirCompat.buttons(this).add(new StorageUI.ThemedButton(3, px + 10 + (bw + 4) * 2, py + ph - 28, bw, 20, "Cancel"));
         containers = StorageSelection.countContainers(mc.theWorld, box);
-        ((GuiButton)controlList.get(0)).enabled = containers > 0;
+        ((GuiButton)KirCompat.buttons(this).get(0)).enabled = containers > 0;
     }
 
     public void onGuiClosed()
@@ -92,30 +92,30 @@ public class GuiStorageName extends GuiScreen
         {
             for (int cz = box[2] >> 4; cz <= box[5] >> 4; cz++)
             {
-                Iterator it = mc.theWorld.getChunkFromChunkCoords(cx, cz).chunkTileEntityMap.values().iterator();
+                Iterator it = StorageCompat.tileEntities(mc.theWorld.getChunkFromChunkCoords(cx, cz)).iterator();
 
                 while (it.hasNext())
                 {
                     TileEntity te = (TileEntity)it.next();
 
-                    if (!(te instanceof IInventory) || te instanceof TileEntityEnderChest || !StorageData.counts(StorageScanner.kindOf(te))
-                            || te.xCoord < box[0] || te.yCoord < box[1] || te.zCoord < box[2] || te.xCoord > box[3] || te.yCoord > box[4] || te.zCoord > box[5])
+                    if (!(te instanceof IInventory) || StorageCompat.isEnderChest(te) || !StorageData.counts(StorageScanner.kindOf(te))
+                            || KirCompat.tileX(te) < box[0] || KirCompat.tileY(te) < box[1] || KirCompat.tileZ(te) < box[2] || KirCompat.tileX(te) > box[3] || KirCompat.tileY(te) > box[4] || KirCompat.tileZ(te) > box[5])
                     {
                         continue;
                     }
 
                     if (b == null)
                     {
-                        b = new int[] {te.xCoord, te.yCoord, te.zCoord, te.xCoord, te.yCoord, te.zCoord};
+                        b = new int[] {KirCompat.tileX(te), KirCompat.tileY(te), KirCompat.tileZ(te), KirCompat.tileX(te), KirCompat.tileY(te), KirCompat.tileZ(te)};
                     }
                     else
                     {
-                        b[0] = Math.min(b[0], te.xCoord);
-                        b[1] = Math.min(b[1], te.yCoord);
-                        b[2] = Math.min(b[2], te.zCoord);
-                        b[3] = Math.max(b[3], te.xCoord);
-                        b[4] = Math.max(b[4], te.yCoord);
-                        b[5] = Math.max(b[5], te.zCoord);
+                        b[0] = Math.min(b[0], KirCompat.tileX(te));
+                        b[1] = Math.min(b[1], KirCompat.tileY(te));
+                        b[2] = Math.min(b[2], KirCompat.tileZ(te));
+                        b[3] = Math.max(b[3], KirCompat.tileX(te));
+                        b[4] = Math.max(b[4], KirCompat.tileY(te));
+                        b[5] = Math.max(b[5], KirCompat.tileZ(te));
                     }
                 }
             }
@@ -178,13 +178,13 @@ public class GuiStorageName extends GuiScreen
     {
         drawDefaultBackground();
         StorageUI.panel(px, py, px + pw, py + ph);
-        StorageUI.text(fontRenderer, "New Storage Space", px + 10, py + 8, StorageUI.LABEL);
-        StorageUI.text(fontRenderer, "Name", px + 10, py + 20, StorageUI.MUTED);
+        StorageUI.text(mc.fontRenderer, "New Storage Space", px + 10, py + 8, StorageUI.LABEL);
+        StorageUI.text(mc.fontRenderer, "Name", px + 10, py + 20, StorageUI.MUTED);
         name.drawTextBox();
         String size = (box[3] - box[0] + 1) + " x " + (box[4] - box[1] + 1) + " x " + (box[5] - box[2] + 1) + " in the " + StorageData.dimName(dim);
-        StorageUI.text(fontRenderer, size, px + 10, py + 52, StorageUI.LABEL);
+        StorageUI.text(mc.fontRenderer, size, px + 10, py + 52, StorageUI.LABEL);
         String found = containers + " container" + (containers == 1 ? "" : "s") + " inside (" + StorageData.CONTAINER_NAMES[StorageData.containers].replace("+ ", "chests + ").toLowerCase() + ")";
-        StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, found, pw - 20), px + 10, py + 64, containers > 0 ? StorageUI.GOOD : StorageUI.BAD);
+        StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, found, pw - 20), px + 10, py + 64, containers > 0 ? StorageUI.GOOD : StorageUI.BAD);
         super.drawScreen(mx, my, partialTicks);
     }
 }

@@ -25,16 +25,16 @@ import org.lwjgl.opengl.GL11;
  */
 final class StorageSpacesMod
 {
-    public static final KeyBinding KEY_MENU = new KeyBinding("Storage Spaces", 23);
-    public static final KeyBinding KEY_SELECT = new KeyBinding("Select Storage Space", 24);
-    public static final KeyBinding KEY_GROW = new KeyBinding("Storage Grow Face", 27);
-    public static final KeyBinding KEY_SHRINK = new KeyBinding("Storage Shrink Face", 26);
-    public static final KeyBinding KEY_FORWARD = new KeyBinding("Storage Move Forward", 40);
-    public static final KeyBinding KEY_BACK = new KeyBinding("Storage Move Back", 39);
-    public static final KeyBinding KEY_UP = new KeyBinding("Storage Move Up", 52);
-    public static final KeyBinding KEY_DOWN = new KeyBinding("Storage Move Down", 51);
+    public static final KeyBinding KEY_MENU = KirCompat.newKeyBinding("Storage Spaces", 23);
+    public static final KeyBinding KEY_SELECT = KirCompat.newKeyBinding("Select Storage Space", 24);
+    public static final KeyBinding KEY_GROW = KirCompat.newKeyBinding("Storage Grow Face", 27);
+    public static final KeyBinding KEY_SHRINK = KirCompat.newKeyBinding("Storage Shrink Face", 26);
+    public static final KeyBinding KEY_FORWARD = KirCompat.newKeyBinding("Storage Move Forward", 40);
+    public static final KeyBinding KEY_BACK = KirCompat.newKeyBinding("Storage Move Back", 39);
+    public static final KeyBinding KEY_UP = KirCompat.newKeyBinding("Storage Move Up", 52);
+    public static final KeyBinding KEY_DOWN = KirCompat.newKeyBinding("Storage Move Down", 51);
     /** Held, the mouse wheel grows and shrinks the hot face (it has no action of its own). */
-    public static final KeyBinding KEY_WHEEL = new KeyBinding("Storage Wheel Modifier", 56);
+    public static final KeyBinding KEY_WHEEL = KirCompat.newKeyBinding("Storage Wheel Modifier", 56);
     /** In the order StorageSelection.key takes them. */
     private static final KeyBinding[] NUDGE_KEYS = new KeyBinding[] {KEY_GROW, KEY_SHRINK, KEY_FORWARD, KEY_BACK, KEY_UP, KEY_DOWN};
 
@@ -68,15 +68,15 @@ final class StorageSpacesMod
     static void load(BaseMod owner)
     {
         StorageData.loadSettings();
-        ModLoader.registerKey(owner, KEY_MENU, false);
-        ModLoader.registerKey(owner, KEY_SELECT, false);
+        KirBaseMod.registerKey(owner, KEY_MENU, false);
+        KirBaseMod.registerKey(owner, KEY_SELECT, false);
 
         for (int i = 0; i < NUDGE_KEYS.length; i++)
         {
-            ModLoader.registerKey(owner, NUDGE_KEYS[i], true);
+            KirBaseMod.registerKey(owner, NUDGE_KEYS[i], true);
         }
 
-        ModLoader.registerKey(owner, KEY_WHEEL, false);
+        KirBaseMod.registerKey(owner, KEY_WHEEL, false);
     }
 
     static void addRenderer(Map renderers)
@@ -111,7 +111,7 @@ final class StorageSpacesMod
             if (StorageSelection.active)
             {
                 StorageSelection.cancel(mc);
-                mc.ingameGUI.getChatGUI().printChatMessage("\u00a7eStorage selection canceled");
+                KirCompat.printChat(mc, "\u00a7eStorage selection canceled");
             }
             else if (System.currentTimeMillis() - GuiStorageName.closedAt > 300L)
             {
@@ -256,7 +256,7 @@ final class StorageSpacesMod
         StorageSelection.tick(mc);
         long now = System.currentTimeMillis();
 
-        if (!StorageScanner.live || mc.getIntegratedServer() == null)
+        if (!StorageScanner.serverSide(mc))
         {
             watchOpenContainers(mc, now);
         }
@@ -285,7 +285,7 @@ final class StorageSpacesMod
         // The marker is lost with its world (dimension change, disconnect) and when its chunk unloads.
         if (marker != null && (marker.worldObj != mc.theWorld || marker.isDead || ++markerTicks % 40 == 0 && !mc.theWorld.loadedEntityList.contains(marker)))
         {
-            marker.setDead();
+            KirCompat.removeEntity(marker.worldObj, marker);
             marker = null;
         }
 
@@ -294,7 +294,7 @@ final class StorageSpacesMod
         {
             marker = new EntityStorageMarker(mc.theWorld);
             marker.setPosition(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
-            mc.theWorld.spawnEntityInWorld(marker);
+            StorageCompat.spawnEntity(mc.theWorld, marker);
             markerTicks = 0;
         }
     }
@@ -306,7 +306,7 @@ final class StorageSpacesMod
     private static void checkPresence(Minecraft mc)
     {
         int dim = mc.thePlayer.dimension;
-        boolean serverSide = StorageScanner.live && mc.getIntegratedServer() != null;
+        boolean serverSide = StorageScanner.serverSide(mc);
         Set present = new HashSet();
         Set checkedChunks = new HashSet();
         boolean any = false;
@@ -331,15 +331,15 @@ final class StorageSpacesMod
                         continue;
                     }
 
-                    Iterator it = chunk.chunkTileEntityMap.values().iterator();
+                    Iterator it = StorageCompat.tileEntities(chunk).iterator();
 
                     while (it.hasNext())
                     {
                         TileEntity te = (TileEntity)it.next();
 
-                        if (te instanceof IInventory && !(te instanceof TileEntityEnderChest) && s.contains(dim, te.xCoord, te.yCoord, te.zCoord))
+                        if (te instanceof IInventory && !(StorageCompat.isEnderChest(te)) && s.contains(dim, KirCompat.tileX(te), KirCompat.tileY(te), KirCompat.tileZ(te)))
                         {
-                            present.add(StorageData.key(dim, te.xCoord, te.yCoord, te.zCoord));
+                            present.add(StorageData.key(dim, KirCompat.tileX(te), KirCompat.tileY(te), KirCompat.tileZ(te)));
                         }
                     }
                 }
@@ -422,29 +422,14 @@ final class StorageSpacesMod
     /** Whether the block there makes a tile entity (a container, if one was recorded there). */
     private static boolean isContainerBlock(World world, int x, int y, int z)
     {
-        int id = world.getBlockId(x, y, z);
-        return id > 0 && id < Block.blocksList.length && Block.blocksList[id] != null && Block.blocksList[id].hasTileEntity();
+        Block block = KirCompat.block(KirCompat.blockIdAt(world, x, y, z));
+        return block != null && KirCompat.hasTileEntity(block);
     }
 
     /** A client chunk that came with block data (not one only announced by the server yet). */
     private static boolean hasData(Chunk chunk)
     {
-        if (chunk == null || chunk.isEmpty())
-        {
-            return false;
-        }
-
-        ExtendedBlockStorage[] parts = chunk.getBlockStorageArray();
-
-        for (int i = 0; i < parts.length; i++)
-        {
-            if (parts[i] != null)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return chunk != null && StorageCompat.hasBlockData(chunk);
     }
 
     /**
@@ -458,7 +443,7 @@ final class StorageSpacesMod
             boundScreen = null;
             MovingObjectPosition m = mc.objectMouseOver;
 
-            if (m != null && m.typeOfHit == EnumMovingObjectType.TILE && mc.theWorld.getBlockTileEntity(m.blockX, m.blockY, m.blockZ) instanceof IInventory)
+            if (m != null && KirCompat.isBlockHit(m) && KirCompat.tileEntityAt(mc.theWorld, m.blockX, m.blockY, m.blockZ) instanceof IInventory)
             {
                 lastTarget = new int[] {m.blockX, m.blockY, m.blockZ};
                 lastTargetTime = now;
@@ -467,7 +452,7 @@ final class StorageSpacesMod
             return;
         }
 
-        if (!(mc.currentScreen instanceof GuiContainer) || mc.currentScreen instanceof GuiInventory || mc.currentScreen instanceof GuiContainerCreative)
+        if (!(mc.currentScreen instanceof GuiContainer) || mc.currentScreen instanceof GuiInventory || KirCompat.isCreativeScreen(mc.currentScreen))
         {
             return;
         }
@@ -483,14 +468,14 @@ final class StorageSpacesMod
             return;
         }
 
-        Container c = ((GuiContainer)mc.currentScreen).inventorySlots;
+        Container c = KirCompat.containerOf((GuiContainer)mc.currentScreen);
         List stacks = new ArrayList();
 
-        for (int i = 0; i < c.inventorySlots.size(); i++)
+        for (int i = 0; i < KirCompat.slots(c).size(); i++)
         {
-            Slot slot = (Slot)c.inventorySlots.get(i);
+            Slot slot = (Slot)KirCompat.slots(c).get(i);
 
-            if (slot.inventory != mc.thePlayer.inventory)
+            if (KirCompat.slotInventory(slot) != mc.thePlayer.inventory)
             {
                 ItemStack s = slot.getStack();
                 stacks.add(s != null ? s.copy() : null);
@@ -506,15 +491,15 @@ final class StorageSpacesMod
         int x = boundPos[0];
         int y = boundPos[1];
         int z = boundPos[2];
-        TileEntity te = mc.theWorld.getBlockTileEntity(x, y, z);
+        TileEntity te = KirCompat.tileEntityAt(mc.theWorld, x, y, z);
         int kind = te != null ? StorageScanner.kindOf(te) : 4;
         List records = new ArrayList();
 
         if (kind == 0 && stacks.size() == 54)
         {
             // A double chest: the half with the lower x (or z) holds the first 27 slots, like BlockChest.
-            int id = mc.theWorld.getBlockId(x, y, z);
-            int[] other = mc.theWorld.getBlockId(x - 1, y, z) == id ? new int[] {x - 1, y, z} : (mc.theWorld.getBlockId(x + 1, y, z) == id ? new int[] {x + 1, y, z} : (mc.theWorld.getBlockId(x, y, z - 1) == id ? new int[] {x, y, z - 1} : new int[] {x, y, z + 1}));
+            int id = KirCompat.blockIdAt(mc.theWorld, x, y, z);
+            int[] other = KirCompat.blockIdAt(mc.theWorld, x - 1, y, z) == id ? new int[] {x - 1, y, z} : (KirCompat.blockIdAt(mc.theWorld, x + 1, y, z) == id ? new int[] {x + 1, y, z} : (KirCompat.blockIdAt(mc.theWorld, x, y, z - 1) == id ? new int[] {x, y, z - 1} : new int[] {x, y, z + 1}));
             boolean thisFirst = other[0] > x || other[2] > z;
             int[] first = thisFirst ? boundPos : other;
             int[] second = thisFirst ? other : boundPos;
@@ -570,7 +555,7 @@ final class StorageSpacesMod
 
         try
         {
-            OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+            StorageCompat.defaultTextureUnit();
             drawHudContents(mc, locate);
         }
         finally
@@ -581,8 +566,8 @@ final class StorageSpacesMod
 
     private static void drawHudContents(Minecraft mc, boolean locate)
     {
-        ScaledResolution res = new ScaledResolution(mc.gameSettings, mc.displayWidth, mc.displayHeight);
-        mc.entityRenderer.setupOverlayRendering();
+        ScaledResolution res = KirCompat.scaledResolution(mc);
+        KirCompat.setupOverlay(mc);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);
@@ -644,7 +629,7 @@ final class StorageSpacesMod
         int w = f.getStringWidth(s);
         int x = (res.getScaledWidth() - w) / 2;
         int y = res.getScaledHeight() - 72;
-        Gui.drawRect(x - 3, y - 2, x + w + 3, y + 10, 0x80000000);
+        KirCompat.drawRect(x - 3, y - 2, x + w + 3, y + 10, 0x80000000);
         f.drawStringWithShadow(s, x, y, 0xFFFFFF);
     }
 

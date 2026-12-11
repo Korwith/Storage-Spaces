@@ -302,14 +302,15 @@ public class StorageData
     public static int itemKey(ItemStack s)
     {
         int damage = s.getItemDamage();
-        Item item = s.itemID >= 0 && s.itemID < Item.itemsList.length ? Item.itemsList[s.itemID] : null;
+        int id = KirCompat.itemId(s);
+        Item item = KirCompat.item(id);
 
-        if (item != null && item.isDamageable() && !item.getHasSubtypes())
+        if (item != null && KirCompat.isDamageable(item) && !item.getHasSubtypes())
         {
             damage = 0;
         }
 
-        return (s.itemID << 16) | (damage & 0xFFFF);
+        return (id << 16) | (damage & 0xFFFF);
     }
 
     public static int keyId(int key)
@@ -326,12 +327,12 @@ public class StorageData
     {
         int id = keyId(key);
 
-        if (id <= 0 || id >= Item.itemsList.length || Item.itemsList[id] == null)
+        if (id <= 0 || KirCompat.item(id) == null)
         {
             return null;
         }
 
-        return new ItemStack(id, 1, keyDamage(key));
+        return KirCompat.stack(id, 1, keyDamage(key));
     }
 
     private static final Map nameCache = new HashMap();
@@ -350,7 +351,7 @@ public class StorageData
             {
                 try
                 {
-                    name = s.getItem().getItemDisplayName(s);
+                    name = KirCompat.itemDisplayName(s);
                 }
                 catch (Exception e)
                 {
@@ -772,32 +773,18 @@ public class StorageData
 
     private static File settingsFile()
     {
-        return new File(Minecraft.getMinecraftDir(), "config/StorageSpaces.cfg");
+        return new File(KirCompat.gameDir(), "config/StorageSpaces.cfg");
     }
 
     private static File worldFile(String key)
     {
-        return new File(Minecraft.getMinecraftDir(), "config/StorageSpaces/" + key + ".txt");
+        return new File(KirCompat.gameDir(), "config/StorageSpaces/" + key + ".txt");
     }
 
-    /** "sp_<save folder>" or "mp_<server address>", safe as a file name. */
+    /** "sp_<save folder>" or "mp_<server address>" (StorageCompat.worldKey), safe as a file name. */
     public static String currentWorldKey(Minecraft mc)
     {
-        String key;
-
-        if (mc.getIntegratedServer() != null)
-        {
-            key = "sp_" + mc.getIntegratedServer().getFolderName();
-        }
-        else if (mc.getServerData() != null && mc.getServerData().serverIP != null)
-        {
-            key = "mp_" + mc.getServerData().serverIP;
-        }
-        else
-        {
-            key = "mp_unknown";
-        }
-
+        String key = StorageCompat.worldKey(mc);
         return key.replaceAll("[^A-Za-z0-9._ -]", "_");
     }
 
@@ -1087,7 +1074,7 @@ public class StorageData
     {
         String base = (s != null ? s.name : "All Storage").replaceAll("[^A-Za-z0-9._ -]", "_");
         String stamp = new java.text.SimpleDateFormat("yyyy-MM-dd_HH.mm.ss").format(new java.util.Date());
-        File file = new File(Minecraft.getMinecraftDir(), "storagespaces/" + base + "_" + stamp + ".csv");
+        File file = new File(KirCompat.gameDir(), "storagespaces/" + base + "_" + stamp + ".csv");
         file.getParentFile().mkdirs();
         PrintWriter out = new PrintWriter(new FileWriter(file));
         out.println("Item,ID,Count,Stacks,Containers" + (s != null && s.baseline != null ? ",Change" : ""));

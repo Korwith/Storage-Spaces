@@ -22,7 +22,7 @@ final class KirStorageSettings
 
     private static String keyName(KeyBinding key)
     {
-        return KirHotkey.keyName(key.keyCode);
+        return KirHotkey.keyName(KirCompat.keyCode(key));
     }
 
     static void register(KirPlugin plugin)

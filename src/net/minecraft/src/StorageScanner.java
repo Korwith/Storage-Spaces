@@ -2,38 +2,36 @@ package net.minecraft.src;
 
 import java.io.DataInputStream;
 import java.io.File;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.client.Minecraft;
-import net.minecraft.server.MinecraftServer;
 
 /**
- * Reads container contents on the server side of a singleplayer world, so nothing has to be opened:
+ * Reads container contents of a singleplayer world, so nothing has to be opened:
  * <ul>
- * <li>loaded chunks: the live tile entities, read on the server thread (the scanner is one of the
- * server's tickables, so it runs between world ticks and never races the game);</li>
+ * <li>loaded chunks: the live tile entities, read on the world's own thread (StorageScanHook: from 1.3 the
+ * integrated server's, as one of its tickables, so it runs between world ticks and never races the game; before
+ * 1.3 the client's, whose world is the saved world);</li>
  * <li>unloaded chunks: the chunk NBT in the save's region files, read on a background thread.</li>
  * </ul>
  * Results go to a queue that the client thread merges into StorageData.
  */
-public class StorageScanner implements IUpdatePlayerListBox
+public final class StorageScanner
 {
     /** What to scan: {dim, x1, y1, z1, x2, y2, z2} per space. */
     public static volatile int[][] jobs = new int[0][];
     public static volatile long interval = 2000L;
     public static final ConcurrentLinkedQueue results = new ConcurrentLinkedQueue();
 
-    private static MinecraftServer installedOn;
-    private static StorageScanner instance;
     private static FileReader reader;
-    /** False when the server's tickable list couldn't be reached; the region files are still read. */
+    /** False when loaded chunks can't be read (the world's tick couldn't be hooked); the region files are still read. */
     public static boolean live;
 
-    private long lastScan;
+    private static volatile long lastScan;
+
+    private StorageScanner() {}
 
     /** The outcome of scanning some chunks of one area. */
     public static class Result
@@ -47,45 +45,22 @@ public class StorageScanner implements IUpdatePlayerListBox
         boolean fromSave;
     }
 
-    /** Hooks into the integrated server (once per server) and starts the region file reader. */
+    /** Hooks into the singleplayer world being played, if it changed (see StorageScanHook). Client thread, every tick. */
     public static void install(Minecraft mc)
     {
-        MinecraftServer server = mc.getIntegratedServer();
+        StorageScanHook.install(mc);
+    }
 
-        if (server == installedOn)
-        {
-            return;
-        }
+    /** Whether loaded chunks are read from this client's own singleplayer world (no chest has to be opened). */
+    public static boolean serverSide(Minecraft mc)
+    {
+        return live && StorageScanHook.isLocal(mc);
+    }
 
-        stop();
-        installedOn = server;
-
-        if (server == null)
-        {
-            return;
-        }
-
-        instance = new StorageScanner();
-        live = false;
-
-        try
-        {
-            Field f = findField(MinecraftServer.class, "playersOnline", "p");
-            f.setAccessible(true);
-            List old = (List)f.get(server);
-            // The server iterates this list every tick; a copy-on-write list swapped in whole can't
-            // throw a ConcurrentModificationException at it.
-            CopyOnWriteArrayList list = new CopyOnWriteArrayList(old);
-            list.add(instance);
-            f.set(server, list);
-            live = true;
-        }
-        catch (Throwable t)
-        {
-            System.out.println("Storage Spaces: can't hook the server tick, loaded chunks will only update when chests are opened (" + t + ")");
-        }
-
-        reader = new FileReader(new File(Minecraft.getMinecraftDir(), "saves/" + server.getFolderName()), !live);
+    /** Starts reading the region files of a singleplayer world's folder (readAll: every chunk, loaded or not). */
+    static void start(File saveDir, boolean readAll)
+    {
+        reader = new FileReader(saveDir, readAll);
         reader.start();
     }
 
@@ -98,23 +73,14 @@ public class StorageScanner implements IUpdatePlayerListBox
             reader = null;
         }
 
-        if (instance != null)
-        {
-            instance.dead = true;
-            instance = null;
-        }
-
-        installedOn = null;
+        live = false;
         results.clear();
     }
 
     /** Asks for a scan as soon as possible (after a space is added or changed). */
     public static void poke()
     {
-        if (instance != null)
-        {
-            instance.lastScan = 0L;
-        }
+        lastScan = 0L;
 
         if (reader != null)
         {
@@ -123,26 +89,15 @@ public class StorageScanner implements IUpdatePlayerListBox
         }
     }
 
-    private static Field findField(Class c, String mcp, String obf) throws NoSuchFieldException
-    {
-        try
-        {
-            return c.getDeclaredField(mcp);
-        }
-        catch (NoSuchFieldException e)
-        {
-            return c.getDeclaredField(obf);
-        }
-    }
-
-    private volatile boolean dead;
-
-    /** Server thread, once per tick after every world has ticked. */
-    public void func_73660_a()
+    /**
+     * Scans the loaded chunks of every space, at most once per interval. On the world's own thread, between world
+     * ticks (StorageScanHook calls it); world(dim) gives the world of a dimension there, or null if it isn't loaded.
+     */
+    static void tick(StorageScanHook hook)
     {
         long now = System.currentTimeMillis();
 
-        if (dead || now - lastScan < interval)
+        if (now - lastScan < interval)
         {
             return;
         }
@@ -157,11 +112,31 @@ public class StorageScanner implements IUpdatePlayerListBox
 
             try
             {
-                scanLoaded(job, now, unloaded);
+                World world = hook.world(job[0]);
+
+                if (world != null && KirCompat.dimension(KirCompat.provider(world)) == job[0])
+                {
+                    scanLoaded(world, job, now, unloaded);
+                }
+                else
+                {
+                    // The dimension isn't loaded (before 1.3 only the player's is): its region files have it all.
+                    List all = new ArrayList();
+
+                    for (int cx = job[1] >> 4; cx <= job[4] >> 4; cx++)
+                    {
+                        for (int cz = job[3] >> 4; cz <= job[6] >> 4; cz++)
+                        {
+                            all.add(new int[] {cx, cz});
+                        }
+                    }
+
+                    unloaded.add(new Object[] {job, all});
+                }
             }
             catch (Throwable t)
             {
-                // A modded tile entity that throws shouldn't take the server down.
+                // A modded tile entity that throws shouldn't take the game down.
                 System.out.println("Storage Spaces: scan failed: " + t);
             }
         }
@@ -172,21 +147,14 @@ public class StorageScanner implements IUpdatePlayerListBox
         }
     }
 
-    private void scanLoaded(int[] job, long now, List unloaded)
+    private static void scanLoaded(World world, int[] job, long now, List unloaded)
     {
-        WorldServer world = installedOn != null ? installedOn.worldServerForDimension(job[0]) : null;
-
-        if (world == null || world.provider.worldType != job[0])
-        {
-            return;
-        }
-
         Result res = new Result();
         res.dim = job[0];
         res.area = new int[] {job[1], job[2], job[3], job[4], job[5], job[6]};
         res.time = now;
         List missing = new ArrayList();
-        IChunkProvider provider = world.getChunkProvider();
+        IChunkProvider provider = StorageCompat.chunkProvider(world);
 
         for (int cx = job[1] >> 4; cx <= job[4] >> 4; cx++)
         {
@@ -200,18 +168,22 @@ public class StorageScanner implements IUpdatePlayerListBox
 
                 Chunk chunk = world.getChunkFromChunkCoords(cx, cz);
                 res.chunks.add(Long.valueOf(StorageData.chunkKey(cx, cz)));
-                Iterator it = chunk.chunkTileEntityMap.values().iterator();
+                Iterator it = StorageCompat.tileEntities(chunk).iterator();
 
                 while (it.hasNext())
                 {
                     TileEntity te = (TileEntity)it.next();
 
-                    if (!(te instanceof IInventory) || te.isInvalid() || te instanceof TileEntityEnderChest)
+                    if (!(te instanceof IInventory) || KirCompat.isInvalid(te) || StorageCompat.isEnderChest(te))
                     {
                         continue;
                     }
 
-                    if (te.xCoord < job[1] || te.yCoord < job[2] || te.zCoord < job[3] || te.xCoord > job[4] || te.yCoord > job[5] || te.zCoord > job[6])
+                    int x = KirCompat.tileX(te);
+                    int y = KirCompat.tileY(te);
+                    int z = KirCompat.tileZ(te);
+
+                    if (x < job[1] || y < job[2] || z < job[3] || x > job[4] || y > job[5] || z > job[6])
                     {
                         continue;
                     }
@@ -228,9 +200,9 @@ public class StorageScanner implements IUpdatePlayerListBox
 
                     StorageData.Record r = new StorageData.Record();
                     r.dim = job[0];
-                    r.x = te.xCoord;
-                    r.y = te.yCoord;
-                    r.z = te.zCoord;
+                    r.x = x;
+                    r.y = y;
+                    r.z = z;
                     r.kind = kindOf(te);
                     r.slots = n;
                     r.seen = now;
@@ -250,21 +222,21 @@ public class StorageScanner implements IUpdatePlayerListBox
 
     public static int kindOf(TileEntity te)
     {
-        return te instanceof TileEntityChest ? 0 : (te instanceof TileEntityDispenser ? 1 : (te instanceof TileEntityFurnace ? 2 : (te instanceof TileEntityBrewingStand ? 3 : 4)));
+        return te instanceof TileEntityChest ? 0 : (te instanceof TileEntityDispenser ? 1 : (te instanceof TileEntityFurnace ? 2 : (StorageCompat.isBrewingStand(te) ? 3 : 4)));
     }
 
     /**
      * Reads containers of unloaded chunks from the save's region files, every 20 seconds (sooner
-     * when poked). Only reads files: no server state is touched from this thread.
+     * when poked). Only reads files: no world state is touched from this thread.
      */
     static class FileReader extends Thread
     {
         private final File saveDir;
-        /** Without the server hook nothing says which chunks are loaded, so every chunk is read. */
+        /** Without the world hook nothing says which chunks are loaded, so every chunk is read. */
         private final boolean readAll;
         volatile boolean running = true;
         volatile long lastRun;
-        /** From the server thread: {job, List of int[]{cx, cz}} for chunks that aren't loaded. */
+        /** From the world's thread: {job, List of int[]{cx, cz}} for chunks that aren't loaded. */
         volatile List unloaded;
 
         FileReader(File saveDir, boolean readAll)
@@ -346,7 +318,8 @@ public class StorageScanner implements IUpdatePlayerListBox
             for (int i = 0; i < chunks.size(); i++)
             {
                 int[] c = (int[])chunks.get(i);
-                File region = new File(dir, "region/r." + (c[0] >> 5) + "." + (c[1] >> 5) + ".mca");
+                // McRegion (.mcr) before 1.2, Anvil (.mca) from 1.2.
+                File region = new File(dir, "region/r." + (c[0] >> 5) + "." + (c[1] >> 5) + StorageCompat.REGION_EXTENSION);
 
                 // RegionFileCache would create a missing file.
                 if (!region.exists())
@@ -363,7 +336,7 @@ public class StorageScanner implements IUpdatePlayerListBox
                         continue;
                     }
 
-                    NBTTagCompound root = CompressedStreamTools.read(in);
+                    NBTTagCompound root = StorageCompat.readNBT(in);
                     in.close();
                     long time = region.lastModified();
                     res.time = Math.min(res.time, time);
@@ -386,11 +359,11 @@ public class StorageScanner implements IUpdatePlayerListBox
 
         private static void readChunk(NBTTagCompound level, int[] job, long time, List found)
         {
-            NBTTagList tes = level.getTagList("TileEntities");
+            NBTTagList tes = StorageCompat.compoundList(level, "TileEntities");
 
             for (int i = 0; i < tes.tagCount(); i++)
             {
-                NBTTagCompound te = (NBTTagCompound)tes.tagAt(i);
+                NBTTagCompound te = StorageCompat.compoundAt(tes, i);
 
                 if (!te.hasKey("Items"))
                 {
@@ -415,19 +388,19 @@ public class StorageScanner implements IUpdatePlayerListBox
 
                 int kind = id.equals("Chest") ? 0 : (id.equals("Trap") ? 1 : (id.equals("Furnace") ? 2 : (id.equals("Cauldron") ? 3 : 4)));
                 int slots = kind == 0 ? 27 : (kind == 1 ? 9 : (kind == 2 ? 3 : (kind == 3 ? 4 : 0)));
-                NBTTagList items = te.getTagList("Items");
+                NBTTagList items = StorageCompat.compoundList(te, "Items");
                 List stacks = new ArrayList();
 
                 for (int k = 0; k < items.tagCount(); k++)
                 {
-                    NBTTagCompound it = (NBTTagCompound)items.tagAt(k);
+                    NBTTagCompound it = StorageCompat.compoundAt(items, k);
                     int slot = it.getByte("Slot") & 255;
                     slots = Math.max(slots, slot + 1);
-                    short itemId = it.getShort("id");
+                    int itemId = it.getShort("id");
 
-                    if (itemId > 0 && itemId < Item.itemsList.length && Item.itemsList[itemId] != null)
+                    if (itemId > 0 && KirCompat.item(itemId) != null)
                     {
-                        stacks.add(new ItemStack(itemId, it.getByte("Count"), it.getShort("Damage")));
+                        stacks.add(KirCompat.stack(itemId, it.getByte("Count"), it.getShort("Damage")));
                     }
                 }
 

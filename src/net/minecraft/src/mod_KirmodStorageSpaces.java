@@ -5,7 +5,9 @@ import net.minecraft.client.Minecraft;
 
 /**
  * The Storage Spaces plugin: Storage Spaces as a Kirmod plugin (see KirPlugin). All of Storage Spaces' code is
- * in this zip (StorageSpacesMod, StorageData, GuiStorageSpaces...), so it needs only Kirmod (1.28 or later).
+ * in this zip (StorageSpacesMod, StorageData, GuiStorageSpaces...), so it needs only Kirmod: 1.39 or later, built
+ * for the same Minecraft version (Beta 1.7.3, 1.0, 1.1, 1.2.5, 1.3.2, 1.4.7, 1.5.2, 1.6.4 or 1.7.10; each has its
+ * own zip of this plugin, see ci/layout.py).
  *
  * Storage Spaces names areas of the world that hold chests and adds up what is in them. I opens its own
  * screen, O starts selecting an area. That screen is kept as it was. Kirmod's settings screen gets a
@@ -17,9 +19,9 @@ import net.minecraft.client.Minecraft;
  * The standalone mod_StorageSpaces zip must not be installed next to this one (its classes have the same
  * names); if it is, this plugin leaves Storage Spaces to it and says so in chat.
  */
-public class mod_KirmodStorageSpaces extends BaseMod
+public class mod_KirmodStorageSpaces extends KirBaseMod
 {
-    public static final KirPlugin PLUGIN = new KirPlugin("Storage Spaces", "1.2", "Storage Spaces, built into Kirmod: name areas that hold chests and see what is in them. I opens its own screen, or set it up here.", 54)
+    public static final KirPlugin PLUGIN = new KirPlugin("Storage Spaces", "1.3", "Storage Spaces, built into Kirmod: name areas that hold chests and see what is in them. I opens its own screen, or set it up here.", 54)
     {
         public String getParentCategory(String category)
         {
@@ -40,7 +42,7 @@ public class mod_KirmodStorageSpaces extends BaseMod
 
     public String getVersion()
     {
-        return PLUGIN.getVersion() + " for 1.3.2";
+        return PLUGIN.getVersion() + " for " + KirEdition.MC_VERSION;
     }
 
     public String getPriorities()
@@ -51,7 +53,7 @@ public class mod_KirmodStorageSpaces extends BaseMod
     public void load()
     {
         StorageSpacesMod.load(this);
-        ModLoader.setInGameHook(this, true, false);
+        KirBaseMod.setInGameHook(this, true, false);
         mod_Kirmod.registerPlugin(PLUGIN);
     }
 
@@ -93,7 +95,7 @@ public class mod_KirmodStorageSpaces extends BaseMod
 
         if (warning != null && mc.theWorld != null && mc.ingameGUI != null)
         {
-            mc.ingameGUI.getChatGUI().printChatMessage("\u00a7c" + warning);
+            KirCompat.printChat(mc, "\u00a7c" + warning);
             warning = null;
         }
 

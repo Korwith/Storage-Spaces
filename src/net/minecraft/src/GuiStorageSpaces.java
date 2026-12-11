@@ -104,8 +104,8 @@ public class GuiStorageSpaces extends GuiScreen
         cw = pw - 16;
         ch = ph - 48 - 16;
         String old = search != null ? search.getText() : "";
-        search = new GuiTextField(fontRenderer, px + 8, py + 32, 110, 12);
-        search.setMaxStringLength(32);
+        search = new GuiTextField(mc.fontRenderer, px + 8, py + 32, 110, 12);
+        KirCompat.setMaxLength(search, 32);
         search.setText(old);
         int tabsPerPage = tabsPerPage();
         int index = tabIndex(tab);
@@ -251,7 +251,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (t[1] == -3)
         {
-            StorageUI.big(fontRenderer, "+", t[0] + 9, py - 21, 2.0F, 0xFFFFFF);
+            StorageUI.big(mc.fontRenderer, "+", t[0] + 9, py - 21, 2.0F, 0xFFFFFF);
             return;
         }
 
@@ -262,18 +262,18 @@ public class GuiStorageSpaces extends GuiScreen
     {
         if (id == TAB_TOTAL)
         {
-            return new ItemStack(Block.chest);
+            return KirCompat.stack(54, 1, 0);
         }
 
         if (id == TAB_SETTINGS)
         {
-            return new ItemStack(Item.redstoneRepeater);
+            return KirCompat.stack(356, 1, 0);
         }
 
         StorageData.Space s = StorageData.getSpace(id);
         int key = s == null ? -1 : (s.icon != -1 ? s.icon : StorageSpacesMod.cachedStats(s).topKey());
         ItemStack stack = key != -1 ? StorageData.stack(key) : null;
-        return stack != null ? stack : new ItemStack(Block.chest);
+        return stack != null ? stack : KirCompat.stack(54, 1, 0);
     }
 
     private String tabTip(int id)
@@ -291,7 +291,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (id == -3)
         {
-            return "New Storage Space\nSelect an area in the world\n(key: " + Keyboard.getKeyName(StorageSpacesMod.KEY_SELECT.keyCode) + ")";
+            return "New Storage Space\nSelect an area in the world\n(key: " + Keyboard.getKeyName(KirCompat.keyCode(StorageSpacesMod.KEY_SELECT)) + ")";
         }
 
         StorageData.Space s = StorageData.getSpace(id);
@@ -359,7 +359,7 @@ public class GuiStorageSpaces extends GuiScreen
         {
             int state = !enabled() ? 0 : (over(mx, my) ? 2 : 1);
             StorageUI.button(mc, x, y, w, h, state);
-            StorageUI.buttonText(fontRenderer, label(), x, y, w, h, state);
+            StorageUI.buttonText(mc.fontRenderer, label(), x, y, w, h, state);
         }
 
         void click(int mx, int my, int button)
@@ -402,12 +402,12 @@ public class GuiStorageSpaces extends GuiScreen
                 boolean on = get() == i;
                 int state = on ? 0 : (StorageUI.inside(mx, my, bx, y, bw, h) ? 2 : 1);
                 StorageUI.button(mc, bx, y, bw, h, state);
-                String s = StorageUI.fit(fontRenderer, names[i], bw - 4);
-                fontRenderer.drawStringWithShadow(s, bx + (bw - fontRenderer.getStringWidth(s)) / 2, y + (h - 8) / 2, on ? 0xFFFFFFA0 : (state == 2 ? 0xFFFFFFA0 : 0xFFE0E0E0));
+                String s = StorageUI.fit(mc.fontRenderer, names[i], bw - 4);
+                mc.fontRenderer.drawStringWithShadow(s, bx + (bw - mc.fontRenderer.getStringWidth(s)) / 2, y + (h - 8) / 2, on ? 0xFFFFFFA0 : (state == 2 ? 0xFFFFFFA0 : 0xFFE0E0E0));
 
                 if (on)
                 {
-                    Gui.drawRect(bx + 2, y + h - 2, bx + bw - 2, y + h - 1, StorageUI.ACCENT);
+                    KirCompat.drawRect(bx + 2, y + h - 2, bx + bw - 2, y + h - 1, StorageUI.ACCENT);
                 }
             }
         }
@@ -461,7 +461,7 @@ public class GuiStorageSpaces extends GuiScreen
             boolean hot = dragging == this || over(mx, my);
             int kx = x + (w - 8) * (get() - min) / Math.max(1, max - min);
             StorageUI.button(mc, kx, y, 8, h, hot ? 2 : 1);
-            StorageUI.buttonText(fontRenderer, label + ": " + format(get()), x, y, w, h, hot ? 2 : 1);
+            StorageUI.buttonText(mc.fontRenderer, label + ": " + format(get()), x, y, w, h, hot ? 2 : 1);
         }
 
         void click(int mx, int my, int button)
@@ -568,8 +568,8 @@ public class GuiStorageSpaces extends GuiScreen
             return;
         }
 
-        rename = new GuiTextField(fontRenderer, px + 36, py + 18, Math.min(140, pw - 230), 12);
-        rename.setMaxStringLength(40);
+        rename = new GuiTextField(mc.fontRenderer, px + 36, py + 18, Math.min(140, pw - 230), 12);
+        KirCompat.setMaxLength(rename, 40);
         rename.setText(s.name);
         int bw = (cw - 8) / 3;
         int bx1 = cx;
@@ -846,7 +846,7 @@ public class GuiStorageSpaces extends GuiScreen
             b.append(StorageData.itemName(k)).append(": ").append(StorageData.exact(st.count(k))).append('\n');
         }
 
-        setClipboardString(b.toString());
+        StorageUI.setClipboard(b.toString());
         setStatus("Summary copied to the clipboard");
     }
 
@@ -1096,7 +1096,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (t != Integer.MIN_VALUE)
         {
-            mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
+            KirCompat.playUiSound(mc, "random.click", 1.0F, 1.0F);
             openTab(t);
             return;
         }
@@ -1121,7 +1121,7 @@ public class GuiStorageSpaces extends GuiScreen
 
             if (c.over(mx, my) && (button == 0 || button == 1))
             {
-                mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
+                KirCompat.playUiSound(mc, "random.click", 1.0F, 1.0F);
                 if (c != deleteButton)
                 {
                     confirmDelete = false;
@@ -1145,7 +1145,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (key != -1 && (button == 0 || button == 1))
         {
-            mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
+            KirCompat.playUiSound(mc, "random.click", 1.0F, 1.0F);
 
             if (StorageSpacesMod.locateKey == key && StorageSpacesMod.locateRecord == null && button == 1)
             {
@@ -1172,7 +1172,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (row >= 0 && button == 0)
         {
-            mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
+            KirCompat.playUiSound(mc, "random.click", 1.0F, 1.0F);
             Object o = shown.get(row);
 
             if (o instanceof StorageData.Space)
@@ -1312,7 +1312,7 @@ public class GuiStorageSpaces extends GuiScreen
             return;
         }
 
-        if (key == StorageSpacesMod.KEY_MENU.keyCode || key == mc.gameSettings.keyBindInventory.keyCode)
+        if (key == KirCompat.keyCode(StorageSpacesMod.KEY_MENU) || key == KirCompat.keyCode(mc.gameSettings.keyBindInventory))
         {
             if (System.currentTimeMillis() - openedAt >= CLOSE_GUARD)
             {
@@ -1323,7 +1323,7 @@ public class GuiStorageSpaces extends GuiScreen
         }
 
         // Ctrl+F or / jumps to the search box.
-        if ((key == Keyboard.KEY_F && isCtrlKeyDown() || key == Keyboard.KEY_SLASH) && scrollable() && !viewName().equals("Spaces"))
+        if ((key == Keyboard.KEY_F && KirUtil.ctrlDown() || key == Keyboard.KEY_SLASH) && scrollable() && !viewName().equals("Spaces"))
         {
             search.setFocused(true);
             return;
@@ -1336,7 +1336,7 @@ public class GuiStorageSpaces extends GuiScreen
             ids.remove(ids.size() - 1);
             ids.add(Integer.valueOf(TAB_SETTINGS));
             int i = ids.indexOf(Integer.valueOf(tab));
-            i = (i + (isShiftKeyDown() ? ids.size() - 1 : 1)) % ids.size();
+            i = (i + (KirUtil.shiftDown() ? ids.size() - 1 : 1)) % ids.size();
             openTab(((Integer)ids.get(i)).intValue());
             int index = tabIndex(tab);
 
@@ -1425,16 +1425,16 @@ public class GuiStorageSpaces extends GuiScreen
         {
             int y = py - 42;
             StorageUI.button(mc, px, y, 14, 12, page > 0 ? (StorageUI.inside(mx, my, px, y, 14, 12) ? 2 : 1) : 0);
-            StorageUI.buttonText(fontRenderer, "<", px, y, 14, 12, 1);
-            StorageUI.centered(fontRenderer, (page + 1) + " / " + pages(), px + 37, y + 2, 0xFFFFFFFF);
+            StorageUI.buttonText(mc.fontRenderer, "<", px, y, 14, 12, 1);
+            StorageUI.centered(mc.fontRenderer, (page + 1) + " / " + pages(), px + 37, y + 2, 0xFFFFFFFF);
             StorageUI.button(mc, px + 60, y, 14, 12, page < pages() - 1 ? (StorageUI.inside(mx, my, px + 60, y, 14, 12) ? 2 : 1) : 0);
-            StorageUI.buttonText(fontRenderer, ">", px + 60, y, 14, 12, 1);
+            StorageUI.buttonText(mc.fontRenderer, ">", px + 60, y, 14, 12, 1);
         }
 
         StorageData.Space s = space();
         StorageData.Stats st = tab == TAB_SETTINGS ? null : StorageSpacesMod.cachedStats(s);
         String title = tab == TAB_SETTINGS ? "Settings" : (s != null ? s.name : "All Storage");
-        StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, title, pw - 230), px + 8, py + 6, StorageUI.LABEL);
+        StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, title, pw - 230), px + 8, py + 6, StorageUI.LABEL);
         List tips = new ArrayList();
 
         if (st != null)
@@ -1464,7 +1464,7 @@ public class GuiStorageSpaces extends GuiScreen
         }
         else if (view.equals("Spaces"))
         {
-            StorageUI.text(fontRenderer, "Each space's share of all stored items. Click one to open it.", px + 8, py + 34, StorageUI.MUTED);
+            StorageUI.text(mc.fontRenderer, "Each space's share of all stored items. Click one to open it.", px + 8, py + 34, StorageUI.MUTED);
             drawSpaces(st, mx, my, tips);
         }
         else if (view.equals("Chart"))
@@ -1484,7 +1484,7 @@ public class GuiStorageSpaces extends GuiScreen
 
                 if (search.getText().length() == 0 && !search.isFocused())
                 {
-                    StorageUI.text(fontRenderer, "Search...", px + 12, py + 34, StorageUI.FAINT);
+                    StorageUI.text(mc.fontRenderer, "Search...", px + 12, py + 34, StorageUI.FAINT);
                 }
             }
 
@@ -1517,10 +1517,10 @@ public class GuiStorageSpaces extends GuiScreen
         }
         else
         {
-            foot = "Keys: " + Keyboard.getKeyName(StorageSpacesMod.KEY_MENU.keyCode) + " menu, " + Keyboard.getKeyName(StorageSpacesMod.KEY_SELECT.keyCode) + " select (Options > Controls)";
+            foot = "Keys: " + Keyboard.getKeyName(KirCompat.keyCode(StorageSpacesMod.KEY_MENU)) + " menu, " + Keyboard.getKeyName(KirCompat.keyCode(StorageSpacesMod.KEY_SELECT)) + " select (Options > Controls)";
         }
 
-        StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, foot, pw - 16), px + 8, py + ph - 12, StorageUI.MUTED);
+        StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, foot, pw - 16), px + 8, py + ph - 12, StorageUI.MUTED);
 
         if (over != hovered)
         {
@@ -1552,7 +1552,7 @@ public class GuiStorageSpaces extends GuiScreen
     /** Where the numbers come from: live, from the save, or (on servers) from chests opened. */
     private String source(StorageData.Stats st)
     {
-        boolean sp = mc.getIntegratedServer() != null;
+        boolean sp = StorageScanHook.isLocal(mc);
         int live = st.records.size() - st.cached;
         String s = live + " live";
 
@@ -1628,8 +1628,8 @@ public class GuiStorageSpaces extends GuiScreen
         {
             String l = lefts[order[i][0]];
             String r = rights[order[i][1]];
-            int rw = r.length() > 0 ? fontRenderer.getStringWidth(r) + 6 : 0;
-            int lw = info ? 0 : fontRenderer.getStringWidth(l) + 12;
+            int rw = r.length() > 0 ? mc.fontRenderer.getStringWidth(r) + 6 : 0;
+            int lw = info ? 0 : mc.fontRenderer.getStringWidth(l) + 12;
 
             if (lx + lw <= bx - rw)
             {
@@ -1641,8 +1641,8 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (!info)
         {
-            int room = bx - (right.length() > 0 ? fontRenderer.getStringWidth(right) + 6 : 0) - 12 - lx;
-            StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, left, room), lx, y, StorageUI.LABEL);
+            int room = bx - (right.length() > 0 ? mc.fontRenderer.getStringWidth(right) + 6 : 0) - 12 - lx;
+            StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, left, room), lx, y, StorageUI.LABEL);
         }
 
         float fill = st.slots > 0 ? st.used / (float)st.slots : 0.0F;
@@ -1651,10 +1651,10 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (right.length() > 0)
         {
-            StorageUI.text(fontRenderer, right, bx - 6 - fontRenderer.getStringWidth(right), y, StorageUI.MUTED);
+            StorageUI.text(mc.fontRenderer, right, bx - 6 - mc.fontRenderer.getStringWidth(right), y, StorageUI.MUTED);
         }
 
-        fontRenderer.drawStringWithShadow(pct, bx + (bw - fontRenderer.getStringWidth(pct)) / 2, y, 0xFFFFFF);
+        mc.fontRenderer.drawStringWithShadow(pct, bx + (bw - mc.fontRenderer.getStringWidth(pct)) / 2, y, 0xFFFFFF);
 
         if (StorageUI.inside(mx, my, px + 4, y - 2, pw - 8, 12))
         {
@@ -1674,14 +1674,14 @@ public class GuiStorageSpaces extends GuiScreen
     private void drawEmpty(int mx, int my)
     {
         int y = cy + ch / 2 - 30;
-        StorageUI.centered(fontRenderer, "No storage spaces yet.", px + pw / 2, y, StorageUI.LABEL);
-        StorageUI.centered(fontRenderer, "Select the area around your chests: left-click one", px + pw / 2, y + 14, StorageUI.MUTED);
-        StorageUI.centered(fontRenderer, "corner, right-click the other, then press Enter.", px + pw / 2, y + 25, StorageUI.MUTED);
+        StorageUI.centered(mc.fontRenderer, "No storage spaces yet.", px + pw / 2, y, StorageUI.LABEL);
+        StorageUI.centered(mc.fontRenderer, "Select the area around your chests: left-click one", px + pw / 2, y + 14, StorageUI.MUTED);
+        StorageUI.centered(mc.fontRenderer, "corner, right-click the other, then press Enter.", px + pw / 2, y + 25, StorageUI.MUTED);
         int bx = px + pw / 2 - 80;
         int by = cy + ch / 2 + 10;
         int state = StorageUI.inside(mx, my, bx, by, 160, 20) ? 2 : 1;
         StorageUI.button(mc, bx, by, 160, 20, state);
-        StorageUI.buttonText(fontRenderer, "Select a Storage Space (" + Keyboard.getKeyName(StorageSpacesMod.KEY_SELECT.keyCode) + ")", bx, by, 160, 20, state);
+        StorageUI.buttonText(mc.fontRenderer, "Select a Storage Space (" + Keyboard.getKeyName(KirCompat.keyCode(StorageSpacesMod.KEY_SELECT)) + ")", bx, by, 160, 20, state);
     }
 
     private void drawItems(StorageData.Space s, StorageData.Stats st, int mx, int my, List tips)
@@ -1702,8 +1702,8 @@ public class GuiStorageSpaces extends GuiScreen
         if (shown.isEmpty())
         {
             String msg = search.getText().length() > 0 ? "Nothing matches \"" + search.getText() + "\"" : (st.records.isEmpty() ? (st.unseen > 0 ? "Open the chests here to count them" : "No containers in this space") : "These containers are empty");
-            Gui.drawRect(cx + 1, cy + ch / 2 - 8, cx + cols * SLOT - 1, cy + ch / 2 + 10, KirTheme.surface(StorageUI.OVERLAY));
-            StorageUI.centered(fontRenderer, msg, cx + cols * SLOT / 2, cy + ch / 2 - 3, StorageUI.LABEL);
+            KirCompat.drawRect(cx + 1, cy + ch / 2 - 8, cx + cols * SLOT - 1, cy + ch / 2 + 10, KirTheme.surface(StorageUI.OVERLAY));
+            StorageUI.centered(mc.fontRenderer, msg, cx + cols * SLOT / 2, cy + ch / 2 - 3, StorageUI.LABEL);
             return;
         }
 
@@ -1718,16 +1718,16 @@ public class GuiStorageSpaces extends GuiScreen
 
             if (k == StorageSpacesMod.locateKey && StorageSpacesMod.locateRecord == null)
             {
-                Gui.drawRect(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, KirTheme.surface(StorageUI.LOCATED));
+                KirCompat.drawRect(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, KirTheme.surface(StorageUI.LOCATED));
             }
 
             if (k == hotKey)
             {
-                Gui.drawRect(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, KirTheme.surface(StorageUI.ROW_HOT));
+                KirCompat.drawRect(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, KirTheme.surface(StorageUI.ROW_HOT));
             }
 
             StorageUI.item(mc, StorageData.stack(k), x + 1, y + 1);
-            StorageUI.count(mc, fontRenderer, st.count(k), x + 1, y + 1);
+            StorageUI.count(mc, mc.fontRenderer, st.count(k), x + 1, y + 1);
 
             if (StorageData.deltas && s != null && s.baseline != null)
             {
@@ -1737,7 +1737,7 @@ public class GuiStorageSpaces extends GuiScreen
                 {
                     GL11.glDisable(GL11.GL_DEPTH_TEST);
                     int color = d > 0 ? 0xFF40E040 : 0xFFE04040;
-                    Gui.drawRect(x + 1, y + 1, x + 4, y + 4, color);
+                    KirCompat.drawRect(x + 1, y + 1, x + 4, y + 4, color);
                     GL11.glEnable(GL11.GL_DEPTH_TEST);
                 }
             }
@@ -1810,7 +1810,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (shown.isEmpty())
         {
-            StorageUI.centered(fontRenderer, keys != null ? "No container holds that" : "No containers in this space", cx + w / 2, cy + ch / 2 - 4, StorageUI.LABEL);
+            StorageUI.centered(mc.fontRenderer, keys != null ? "No container holds that" : "No containers in this space", cx + w / 2, cy + ch / 2 - 4, StorageUI.LABEL);
         }
 
         for (int i = scroll; i < Math.min(shown.size(), scroll + rows); i++)
@@ -1820,11 +1820,11 @@ public class GuiStorageSpaces extends GuiScreen
 
             if (i == hot)
             {
-                Gui.drawRect(cx + 1, y + 1, cx + w - 1, y + ROW_H - 1, KirTheme.surface(StorageUI.ROW_HOT));
+                KirCompat.drawRect(cx + 1, y + 1, cx + w - 1, y + ROW_H - 1, KirTheme.surface(StorageUI.ROW_HOT));
             }
             else if (i % 2 == 1)
             {
-                Gui.drawRect(cx + 1, y + 1, cx + w - 1, y + ROW_H - 1, KirTheme.surface(StorageUI.ROW_ALT));
+                KirCompat.drawRect(cx + 1, y + 1, cx + w - 1, y + ROW_H - 1, KirTheme.surface(StorageUI.ROW_ALT));
             }
 
             int top = keys != null ? ((Integer)keys.get(0)).intValue() : r.topKey();
@@ -1835,19 +1835,19 @@ public class GuiStorageSpaces extends GuiScreen
             }
 
             String name = StorageData.KIND_NAMES[Math.min(r.kind, 4)] + "  \u00a78" + r.x + ", " + r.y + ", " + r.z;
-            StorageUI.text(fontRenderer, name, cx + 22, y + 6, StorageUI.LABEL);
+            StorageUI.text(mc.fontRenderer, name, cx + 22, y + 6, StorageUI.LABEL);
             long n = keys != null ? matchingCount(r, keys) : r.total();
             String count = StorageData.number(n, keys != null && keys.size() == 1 ? top : -1);
             int bw = 46;
             int bx = cx + w - 6 - bw;
             StorageUI.bar(bx, y + 5, bw, 10, r.used / (float)Math.max(1, r.slots));
             String fill = r.used + "/" + r.slots;
-            fontRenderer.drawStringWithShadow(fill, bx + (bw - fontRenderer.getStringWidth(fill)) / 2, y + 6, 0xFFFFFF);
+            mc.fontRenderer.drawStringWithShadow(fill, bx + (bw - mc.fontRenderer.getStringWidth(fill)) / 2, y + 6, 0xFFFFFF);
             boolean live = StorageData.isLive(r);
             String age = live ? "\u00a72live" : "\u00a78" + StorageData.ago(r.seen);
-            int ax = bx - 6 - fontRenderer.getStringWidth(age);
-            StorageUI.text(fontRenderer, age, ax, y + 6, StorageUI.MUTED);
-            StorageUI.text(fontRenderer, count, ax - 8 - fontRenderer.getStringWidth(count), y + 6, StorageUI.LABEL);
+            int ax = bx - 6 - mc.fontRenderer.getStringWidth(age);
+            StorageUI.text(mc.fontRenderer, age, ax, y + 6, StorageUI.MUTED);
+            StorageUI.text(mc.fontRenderer, count, ax - 8 - mc.fontRenderer.getStringWidth(count), y + 6, StorageUI.LABEL);
 
             if (i == hot)
             {
@@ -1911,24 +1911,24 @@ public class GuiStorageSpaces extends GuiScreen
 
             if (i == hot)
             {
-                Gui.drawRect(cx + 1, y + 1, cx + w - 1, y + ROW_H - 1, KirTheme.surface(StorageUI.ROW_HOT));
+                KirCompat.drawRect(cx + 1, y + 1, cx + w - 1, y + ROW_H - 1, KirTheme.surface(StorageUI.ROW_HOT));
             }
             else if (i % 2 == 1)
             {
-                Gui.drawRect(cx + 1, y + 1, cx + w - 1, y + ROW_H - 1, KirTheme.surface(StorageUI.ROW_ALT));
+                KirCompat.drawRect(cx + 1, y + 1, cx + w - 1, y + ROW_H - 1, KirTheme.surface(StorageUI.ROW_ALT));
             }
 
-            Gui.drawRect(cx + 1, y + 1, cx + 3, y + ROW_H - 1, 0xFF000000 | s.color);
+            KirCompat.drawRect(cx + 1, y + 1, cx + 3, y + ROW_H - 1, 0xFF000000 | s.color);
             StorageUI.item(mc, tabIcon(s.id), cx + 5, y + 2);
-            StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, s.name, w / 3), cx + 25, y + 6, StorageUI.LABEL);
+            StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, s.name, w / 3), cx + 25, y + 6, StorageUI.LABEL);
             int bw = 46;
             int bx = cx + w - 6 - bw;
             StorageUI.bar(bx, y + 5, bw, 10, st.slots > 0 ? st.used / (float)st.slots : 0.0F);
             String pct = st.slots > 0 ? Math.round(st.used * 100.0F / st.slots) + "%" : "-";
-            fontRenderer.drawStringWithShadow(pct, bx + (bw - fontRenderer.getStringWidth(pct)) / 2, y + 6, 0xFFFFFF);
+            mc.fontRenderer.drawStringWithShadow(pct, bx + (bw - mc.fontRenderer.getStringWidth(pct)) / 2, y + 6, 0xFFFFFF);
             String share = percent(st.total, all.total);
             String info = StorageData.number(st.total, -1) + " items  \u00a78" + st.records.size() + " cont.  " + share;
-            StorageUI.text(fontRenderer, info, bx - 6 - fontRenderer.getStringWidth(info), y + 6, StorageUI.LABEL);
+            StorageUI.text(mc.fontRenderer, info, bx - 6 - mc.fontRenderer.getStringWidth(info), y + 6, StorageUI.LABEL);
 
             if (i == hot)
             {
@@ -2090,7 +2090,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (sum == 0L)
         {
-            StorageUI.centered(fontRenderer, s == null && StorageData.chartBy == 1 && StorageData.spaces.isEmpty() ? "No spaces yet" : "Nothing stored here yet", cx + cw / 2, cy + ch / 2 - 4, StorageUI.LABEL);
+            StorageUI.centered(mc.fontRenderer, s == null && StorageData.chartBy == 1 && StorageData.spaces.isEmpty() ? "No spaces yet" : "Nothing stored here yet", cx + cw / 2, cy + ch / 2 - 4, StorageUI.LABEL);
             return;
         }
 
@@ -2115,11 +2115,11 @@ public class GuiStorageSpaces extends GuiScreen
                 // Dark text on light slices (the empty slots), white on the rest.
                 if ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255) > 1900)
                 {
-                    fontRenderer.drawString(p, lx - fontRenderer.getStringWidth(p) / 2, ly - 4, 0x404040);
+                    mc.fontRenderer.drawString(p, lx - mc.fontRenderer.getStringWidth(p) / 2, ly - 4, 0x404040);
                 }
                 else
                 {
-                    fontRenderer.drawStringWithShadow(p, lx - fontRenderer.getStringWidth(p) / 2, ly - 4, 0xFFFFFF);
+                    mc.fontRenderer.drawStringWithShadow(p, lx - mc.fontRenderer.getStringWidth(p) / 2, ly - 4, 0xFFFFFF);
                 }
             }
 
@@ -2133,21 +2133,21 @@ public class GuiStorageSpaces extends GuiScreen
 
             if (i == hot)
             {
-                Gui.drawRect(legendX - 2, y - 1, legendX + legendW - 2, y + 11, KirTheme.surface(StorageUI.ROW_HOT));
+                KirCompat.drawRect(legendX - 2, y - 1, legendX + legendW - 2, y + 11, KirTheme.surface(StorageUI.ROW_HOT));
             }
 
             StorageUI.slot(legendX, y + 1, legendX + 9, y + 10, 0xFF000000 | pieColors[i]);
             int tx = legendX + 13;
             String pct = percent(pieValues[i], sum);
-            int pw2 = fontRenderer.getStringWidth("100%");
-            StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, pieNames[i], legendW - 20 - pw2 - 4), tx, y + 2, StorageUI.LABEL);
-            StorageUI.text(fontRenderer, pct, legendX + legendW - 6 - fontRenderer.getStringWidth(pct), y + 2, StorageUI.STRONG);
+            int pw2 = mc.fontRenderer.getStringWidth("100%");
+            StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, pieNames[i], legendW - 20 - pw2 - 4), tx, y + 2, StorageUI.LABEL);
+            StorageUI.text(mc.fontRenderer, pct, legendX + legendW - 6 - mc.fontRenderer.getStringWidth(pct), y + 2, StorageUI.STRONG);
         }
 
         String measure = StorageData.chartMeasure == 1 ? "slots" : "items";
         boolean overlap = s == null && StorageData.chartBy == 1 && sum > (StorageData.chartMeasure == 1 ? st.slots : st.total);
         String caption = (s == null && StorageData.chartBy == 1 ? "Share of " : "Breakdown of ") + StorageData.exact(sum) + " " + measure + (overlap ? " (spaces overlap: shared chests count in each)" : "");
-        StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, caption, cw - 8), cx + 4, cy + 3, StorageUI.MUTED);
+        StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, caption, cw - 8), cx + 4, cy + 3, StorageUI.MUTED);
 
         if (hot >= 0)
         {
@@ -2177,11 +2177,11 @@ public class GuiStorageSpaces extends GuiScreen
             return;
         }
 
-        StorageUI.text(fontRenderer, "Name", px + 8, py + 20, StorageUI.MUTED);
+        StorageUI.text(mc.fontRenderer, "Name", px + 8, py + 20, StorageUI.MUTED);
         rename.drawTextBox();
         int y = py + 35;
         int lh = 10;
-        StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, "Area  \u00a78x " + s.x1 + ".." + s.x2 + "  y " + s.y1 + ".." + s.y2 + "  z " + s.z1 + ".." + s.z2 + "  (" + s.sizeX() + " x " + s.sizeY() + " x " + s.sizeZ() + ", " + StorageData.dimName(s.dim) + ")", cw), cx, y, StorageUI.LABEL);
+        StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, "Area  \u00a78x " + s.x1 + ".." + s.x2 + "  y " + s.y1 + ".." + s.y2 + "  z " + s.z1 + ".." + s.z2 + "  (" + s.sizeX() + " x " + s.sizeY() + " x " + s.sizeZ() + ", " + StorageData.dimName(s.dim) + ")", cw), cx, y, StorageUI.LABEL);
         StringBuilder kinds = new StringBuilder();
 
         for (int i = 0; i < st.kinds.length; i++)
@@ -2192,12 +2192,12 @@ public class GuiStorageSpaces extends GuiScreen
             }
         }
 
-        StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, "Holds  \u00a78" + StorageData.exact(st.total) + " items in " + (kinds.length() > 0 ? kinds.toString() : "no containers"), cw), cx, y + lh, StorageUI.LABEL);
+        StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, "Holds  \u00a78" + StorageData.exact(st.total) + " items in " + (kinds.length() > 0 ? kinds.toString() : "no containers"), cw), cx, y + lh, StorageUI.LABEL);
         long free = st.slots - st.used;
-        StorageUI.text(fontRenderer, "Free  \u00a78" + free + " slots (room for about " + StorageData.exact(free * 64L) + " items)", cx, y + lh * 2, StorageUI.LABEL);
+        StorageUI.text(mc.fontRenderer, "Free  \u00a78" + free + " slots (room for about " + StorageData.exact(free * 64L) + " items)", cx, y + lh * 2, StorageUI.LABEL);
         String base = s.baseline != null ? "Baseline  \u00a78set " + StorageData.ago(s.baselineTime) + ": " + baselineSummary(s, st) : "Baseline  \u00a78none";
-        StorageUI.text(fontRenderer, StorageUI.fit(fontRenderer, base, cw), cx, y + lh * 3, StorageUI.LABEL);
-        StorageUI.text(fontRenderer, "Created  \u00a78" + StorageData.ago(s.created), cx, y + lh * 4, StorageUI.LABEL);
+        StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, base, cw), cx, y + lh * 3, StorageUI.LABEL);
+        StorageUI.text(mc.fontRenderer, "Created  \u00a78" + StorageData.ago(s.created), cx, y + lh * 4, StorageUI.LABEL);
     }
 
     private static String baselineSummary(StorageData.Space s, StorageData.Stats st)
@@ -2229,11 +2229,11 @@ public class GuiStorageSpaces extends GuiScreen
     {
         int colW = (cw - 8) / 2;
         int y = py + 20;
-        StorageUI.text(fontRenderer, "Containers counted", cx, y, StorageUI.MUTED);
-        StorageUI.text(fontRenderer, "Numbers", cx + colW + 8, y, StorageUI.MUTED);
+        StorageUI.text(mc.fontRenderer, "Containers counted", cx, y, StorageUI.MUTED);
+        StorageUI.text(mc.fontRenderer, "Numbers", cx + colW + 8, y, StorageUI.MUTED);
         y += 27;
-        StorageUI.text(fontRenderer, "Outlines in the world", cx, y, StorageUI.MUTED);
-        StorageUI.text(fontRenderer, "Item order", cx + colW + 8, y, StorageUI.MUTED);
+        StorageUI.text(mc.fontRenderer, "Outlines in the world", cx, y, StorageUI.MUTED);
+        StorageUI.text(mc.fontRenderer, "Item order", cx + colW + 8, y, StorageUI.MUTED);
     }
 
     /** Vanilla's item tooltip: dark purple box, first line white, the rest grey. */
@@ -2244,7 +2244,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         for (int i = 0; i < lines.length; i++)
         {
-            w = Math.max(w, fontRenderer.getStringWidth(lines[i]));
+            w = Math.max(w, mc.fontRenderer.getStringWidth(lines[i]));
         }
 
         int h = lines.length > 1 ? 8 + (lines.length - 1) * 10 + 2 : 8;
@@ -2275,7 +2275,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         for (int i = 0; i < lines.length; i++)
         {
-            fontRenderer.drawStringWithShadow(lines[i], x, y, i == 0 ? 0xFFFFFF : 0xAAAAAA);
+            mc.fontRenderer.drawStringWithShadow(lines[i], x, y, i == 0 ? 0xFFFFFF : 0xAAAAAA);
             y += i == 0 ? 12 : 10;
         }
 

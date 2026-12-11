@@ -12,10 +12,11 @@ import org.lwjgl.opengl.GL11;
  * Enter saves (with only corner 1, the block looked at is corner 2), Backspace starts over and O
  * cancels. The box is drawn in the world as it is made.
  *
- * Clicks reach the stand-in controller through the Attack and Use Item binds. Those may be keys
- * (Attack on C, say), so while selecting, a left or right mouse button that no bind uses gets a
- * hidden key binding of its own: Minecraft counts every press of it (KeyBinding.onTick), so even a
- * quick click between two frames isn't missed. A button that is bound is left alone.
+ * Clicks reach the stand-in controller (StorageSelectController, one per version) through the Attack and
+ * Use Item binds. Those may be keys (Attack on C, say), so while selecting, a left or right mouse button
+ * that no bind uses gets a hidden key binding of its own (StorageMouse): Minecraft counts every press of
+ * it (KeyBinding.onTick), so even a quick click between two frames isn't missed. A button that is bound
+ * is left alone. Beta 1.7.3 has no such binds: the mouse buttons always click.
  *
  * Once both corners are set (or a one-corner box is pinned by the first nudge key), the face the
  * player points at is the hot face: Grow and Shrink move it out or in, keeping the opposite face
@@ -29,11 +30,8 @@ public class StorageSelection
     /** The space being reselected, or -1 for a new one. */
     public static int editing = -1;
     public static int dim;
-    private static StorageSelectController controller;
     private static boolean enterDown;
     private static boolean backDown;
-    /** The hidden bindings on the left and right mouse buttons, while selecting (null: button is bound). */
-    private static final KeyBinding[] mouseBinds = new KeyBinding[2];
     private static int containersInside;
     private static int frame;
     private static String warning;
@@ -72,76 +70,32 @@ public class StorageSelection
             corners[1] = new int[] {edit.x2, edit.y2, edit.z2};
         }
 
-        controller = new StorageSelectController(mc, mc.playerController);
-        mc.playerController = controller;
+        if (!StorageSelectController.begin(mc))
+        {
+            active = false;
+            KirCompat.printChat(mc, "\u00a7cStorage Spaces: another mod replaced the player controller, so blocks can't be picked.");
+            return;
+        }
+
         // Keys still held (the select key) must be let go first.
         enterDown = backDown = true;
         lastSlot = mc.thePlayer.inventory.currentItem;
         hotFace = -1;
-        hookMouse();
-        mc.sndManager.playSoundFX("random.click", 1.0F, 1.2F);
+        StorageMouse.hook();
+        KirCompat.playUiSound(mc, "random.click", 1.0F, 1.2F);
     }
 
     public static void cancel(Minecraft mc)
     {
-        if (controller != null && mc.playerController == controller)
-        {
-            mc.playerController = controller.getOriginal();
-        }
-
-        controller = null;
+        StorageSelectController.end(mc);
         active = false;
-        unhookMouse();
+        StorageMouse.unhook();
         releaseKirmod();
         editing = -1;
         corners[0] = null;
         corners[1] = null;
         hotFace = -1;
         lastSlot = -1;
-    }
-
-    /** Puts a hidden binding on each mouse button no bind uses. Every frame: Controls rebuilds the table. */
-    private static void hookMouse()
-    {
-        for (int b = 0; b < 2; b++)
-        {
-            int code = b - 100;
-            Object bound = KeyBinding.hash.lookup(code);
-
-            if (bound == null)
-            {
-                if (mouseBinds[b] == null)
-                {
-                    // The constructor lists it for Controls; take it out of the list, keep it in the table.
-                    mouseBinds[b] = new KeyBinding("Storage Spaces selection click " + b, code);
-                    KeyBinding.keybindArray.remove(mouseBinds[b]);
-                }
-                else
-                {
-                    KeyBinding.hash.addKey(code, mouseBinds[b]);
-                }
-
-                mouseBinds[b].pressTime = 0;
-            }
-            else if (bound != mouseBinds[b])
-            {
-                // A real bind took the button: it reaches the controller itself.
-                mouseBinds[b] = null;
-            }
-        }
-    }
-
-    private static void unhookMouse()
-    {
-        for (int b = 0; b < 2; b++)
-        {
-            if (mouseBinds[b] != null && KeyBinding.hash.lookup(b - 100) == mouseBinds[b])
-            {
-                KeyBinding.hash.removeObject(b - 100);
-            }
-
-            mouseBinds[b] = null;
-        }
     }
 
     /**
@@ -186,7 +140,7 @@ public class StorageSelection
         }
 
         corners[i] = c;
-        mc.sndManager.playSoundFX("random.click", 1.0F, i == 0 ? 1.0F : 1.3F);
+        KirCompat.playUiSound(mc, "random.click", 1.0F, i == 0 ? 1.0F : 1.3F);
     }
 
     private static void warn(String s)
@@ -270,7 +224,7 @@ public class StorageSelection
 
         corners[corners[0] != null ? 1 : 0] = other;
         updateHotFace(mc);
-        mc.sndManager.playSoundFX("random.click", 1.0F, 1.3F);
+        KirCompat.playUiSound(mc, "random.click", 1.0F, 1.3F);
         note("Box pinned: the nudge keys now move the " + FACE_NAMES[Math.max(0, hotFace)].toLowerCase() + " face", 0xFFFF80);
         return false;
     }
@@ -325,7 +279,7 @@ public class StorageSelection
         int[] c = (int[])corners[i].clone();
         c[k] = to;
         corners[i] = c;
-        mc.sndManager.playSoundFX("random.click", 1.0F, d > 0 ? 1.15F : 0.9F);
+        KirCompat.playUiSound(mc, "random.click", 1.0F, d > 0 ? 1.15F : 0.9F);
     }
 
     /** Moves the whole box; up and down stop at y 0 and 255. */
@@ -351,7 +305,7 @@ public class StorageSelection
             corners[i] = new int[] {corners[i][0] + dx, corners[i][1] + dy, corners[i][2] + dz};
         }
 
-        mc.sndManager.playSoundFX("random.click", 1.0F, 1.05F);
+        KirCompat.playUiSound(mc, "random.click", 1.0F, 1.05F);
     }
 
     /**
@@ -466,7 +420,7 @@ public class StorageSelection
 
     private static boolean wheelModifierDown()
     {
-        int code = StorageSpacesMod.KEY_WHEEL.keyCode;
+        int code = KirCompat.keyCode(StorageSpacesMod.KEY_WHEEL);
         return code < 0 ? Mouse.isButtonDown(code + 100) : Keyboard.isKeyDown(code);
     }
 
@@ -515,7 +469,7 @@ public class StorageSelection
     private static int[] target(Minecraft mc)
     {
         MovingObjectPosition m = mc.objectMouseOver;
-        return m != null && m.typeOfHit == EnumMovingObjectType.TILE ? new int[] {m.blockX, m.blockY, m.blockZ} : null;
+        return m != null && KirCompat.isBlockHit(m) ? new int[] {m.blockX, m.blockY, m.blockZ} : null;
     }
 
     /** Every frame: keys, losing the controller, the containers count. */
@@ -527,7 +481,7 @@ public class StorageSelection
         }
 
         // A new world or a respawn into another dimension replaced the controller: selection is over.
-        if (mc.playerController != controller || mc.thePlayer == null || mc.thePlayer.dimension != dim)
+        if (!StorageSelectController.isActive(mc) || mc.thePlayer == null || mc.thePlayer.dimension != dim)
         {
             cancel(mc);
             return;
@@ -547,7 +501,7 @@ public class StorageSelection
             {
                 corners[0] = null;
                 corners[1] = null;
-                mc.sndManager.playSoundFX("random.click", 1.0F, 0.8F);
+                KirCompat.playUiSound(mc, "random.click", 1.0F, 0.8F);
             }
         }
 
@@ -556,20 +510,14 @@ public class StorageSelection
 
         for (int b = 0; b < 2; b++)
         {
-            KeyBinding k = mouseBinds[b];
-            boolean clicked = false;
-
             // Clicks on a screen count too; only ones made in the world pick a corner.
-            while (k != null && k.isPressed())
-            {
-                clicked |= mc.currentScreen == null;
-            }
+            boolean clicked = StorageMouse.clicked(b) && mc.currentScreen == null;
 
             if (clicked)
             {
                 MovingObjectPosition m = mc.objectMouseOver;
 
-                if (m != null && m.typeOfHit == EnumMovingObjectType.TILE)
+                if (m != null && KirCompat.isBlockHit(m))
                 {
                     setCorner(b, m.blockX, m.blockY, m.blockZ);
                 }
@@ -580,7 +528,7 @@ public class StorageSelection
             }
         }
 
-        hookMouse();
+        StorageMouse.hook();
         checkWheel(mc);
         updateHotFace(mc);
 
@@ -594,16 +542,7 @@ public class StorageSelection
     /** "left-click", "left-click or C" when Attack is on a key, or just "C" when the button belongs to another bind. */
     private static String clickName(Minecraft mc, int b)
     {
-        int code = (b == 0 ? mc.gameSettings.keyBindAttack : mc.gameSettings.keyBindUseItem).keyCode;
-        String name = b == 0 ? "left-click" : "right-click";
-
-        if (code == b - 100)
-        {
-            return name;
-        }
-
-        String key = code >= 0 ? Keyboard.getKeyName(code) : "mouse " + (code + 101);
-        return mouseBinds[b] != null ? name + " or " + key : "press " + key + " on";
+        return StorageMouse.clickName(mc, b);
     }
 
     private static void confirm(Minecraft mc)
@@ -651,19 +590,19 @@ public class StorageSelection
             {
                 Chunk chunk = world.getChunkFromChunkCoords(cx, cz);
 
-                if (chunk.isEmpty())
+                if (!StorageCompat.hasBlockData(chunk))
                 {
                     continue;
                 }
 
-                Iterator it = chunk.chunkTileEntityMap.values().iterator();
+                Iterator it = StorageCompat.tileEntities(chunk).iterator();
 
                 while (it.hasNext())
                 {
                     TileEntity te = (TileEntity)it.next();
 
-                    if (te instanceof IInventory && !(te instanceof TileEntityEnderChest) && StorageData.counts(StorageScanner.kindOf(te))
-                            && te.xCoord >= b[0] && te.yCoord >= b[1] && te.zCoord >= b[2] && te.xCoord <= b[3] && te.yCoord <= b[4] && te.zCoord <= b[5])
+                    if (te instanceof IInventory && !(StorageCompat.isEnderChest(te)) && StorageData.counts(StorageScanner.kindOf(te))
+                            && KirCompat.tileX(te) >= b[0] && KirCompat.tileY(te) >= b[1] && KirCompat.tileZ(te) >= b[2] && KirCompat.tileX(te) <= b[3] && KirCompat.tileY(te) <= b[4] && KirCompat.tileZ(te) <= b[5])
                     {
                         n++;
                     }
@@ -691,7 +630,7 @@ public class StorageSelection
         int[] b = box(mc);
         String line3 = b != null ? (b[3] - b[0] + 1) + " x " + (b[4] - b[1] + 1) + " x " + (b[5] - b[2] + 1) + "  \u00a77|\u00a7r  " + containersInside + " container" + (containersInside == 1 ? "" : "s") + " inside" : "Reach " + StorageData.reach + " blocks";
         String[] adjust = nudgeHelp(mc);
-        String line5 = "\u00a77Enter\u00a7r save   \u00a77Backspace\u00a7r clear   \u00a77" + Keyboard.getKeyName(StorageSpacesMod.KEY_SELECT.keyCode) + "\u00a7r cancel";
+        String line5 = "\u00a77Enter\u00a7r save   \u00a77Backspace\u00a7r clear   \u00a77" + Keyboard.getKeyName(KirCompat.keyCode(StorageSpacesMod.KEY_SELECT)) + "\u00a7r cancel";
         String[] lines = new String[4 + adjust.length];
         lines[0] = title;
         lines[1] = line2;
@@ -709,8 +648,8 @@ public class StorageSelection
         int y = 6;
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_BLEND);
-        Gui.drawRect(x - 5, y - 4, x + w + 5, y + lines.length * 11 + 2, 0xA0000000);
-        Gui.drawRect(x - 5, y - 4, x + w + 5, y - 3, 0xFFFFAA00);
+        KirCompat.drawRect(x - 5, y - 4, x + w + 5, y + lines.length * 11 + 2, 0xA0000000);
+        KirCompat.drawRect(x - 5, y - 4, x + w + 5, y - 3, 0xFFFFAA00);
 
         for (int i = 0; i < lines.length; i++)
         {
@@ -755,6 +694,6 @@ public class StorageSelection
 
     private static String keyName(KeyBinding k)
     {
-        return k.keyCode < 0 ? "mouse " + (k.keyCode + 101) : Keyboard.getKeyName(k.keyCode);
+        return KirCompat.keyCode(k) < 0 ? "mouse " + (KirCompat.keyCode(k) + 101) : Keyboard.getKeyName(KirCompat.keyCode(k));
     }
 }

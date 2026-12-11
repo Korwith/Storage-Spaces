@@ -93,30 +93,30 @@ public class StorageUI
     public static void panel(int x1, int y1, int x2, int y2)
     {
         refresh();
-        Gui.drawRect(x1 + 2, y1, x2 - 2, y1 + 1, 0xFF000000);
-        Gui.drawRect(x1 + 2, y2 - 1, x2 - 2, y2, 0xFF000000);
-        Gui.drawRect(x1, y1 + 2, x1 + 1, y2 - 2, 0xFF000000);
-        Gui.drawRect(x2 - 1, y1 + 2, x2, y2 - 2, 0xFF000000);
-        Gui.drawRect(x1 + 1, y1 + 1, x1 + 2, y1 + 2, 0xFF000000);
-        Gui.drawRect(x2 - 2, y1 + 1, x2 - 1, y1 + 2, 0xFF000000);
-        Gui.drawRect(x1 + 1, y2 - 2, x1 + 2, y2 - 1, 0xFF000000);
-        Gui.drawRect(x2 - 2, y2 - 2, x2 - 1, y2 - 1, 0xFF000000);
-        Gui.drawRect(x1 + 2, y1 + 1, x2 - 2, y2 - 1, KirTheme.surface(PANEL));
-        Gui.drawRect(x1 + 1, y1 + 2, x2 - 1, y2 - 2, KirTheme.surface(PANEL));
-        Gui.drawRect(x1 + 2, y1 + 1, x2 - 3, y1 + 3, KirTheme.surface(PANEL_LIGHT));
-        Gui.drawRect(x1 + 1, y1 + 2, x1 + 3, y2 - 3, KirTheme.surface(PANEL_LIGHT));
-        Gui.drawRect(x1 + 3, y2 - 3, x2 - 2, y2 - 1, KirTheme.surface(PANEL_SHADE));
-        Gui.drawRect(x2 - 3, y1 + 3, x2 - 1, y2 - 2, KirTheme.surface(PANEL_SHADE));
+        KirCompat.drawRect(x1 + 2, y1, x2 - 2, y1 + 1, 0xFF000000);
+        KirCompat.drawRect(x1 + 2, y2 - 1, x2 - 2, y2, 0xFF000000);
+        KirCompat.drawRect(x1, y1 + 2, x1 + 1, y2 - 2, 0xFF000000);
+        KirCompat.drawRect(x2 - 1, y1 + 2, x2, y2 - 2, 0xFF000000);
+        KirCompat.drawRect(x1 + 1, y1 + 1, x1 + 2, y1 + 2, 0xFF000000);
+        KirCompat.drawRect(x2 - 2, y1 + 1, x2 - 1, y1 + 2, 0xFF000000);
+        KirCompat.drawRect(x1 + 1, y2 - 2, x1 + 2, y2 - 1, 0xFF000000);
+        KirCompat.drawRect(x2 - 2, y2 - 2, x2 - 1, y2 - 1, 0xFF000000);
+        KirCompat.drawRect(x1 + 2, y1 + 1, x2 - 2, y2 - 1, KirTheme.surface(PANEL));
+        KirCompat.drawRect(x1 + 1, y1 + 2, x2 - 1, y2 - 2, KirTheme.surface(PANEL));
+        KirCompat.drawRect(x1 + 2, y1 + 1, x2 - 3, y1 + 3, KirTheme.surface(PANEL_LIGHT));
+        KirCompat.drawRect(x1 + 1, y1 + 2, x1 + 3, y2 - 3, KirTheme.surface(PANEL_LIGHT));
+        KirCompat.drawRect(x1 + 3, y2 - 3, x2 - 2, y2 - 1, KirTheme.surface(PANEL_SHADE));
+        KirCompat.drawRect(x2 - 3, y1 + 3, x2 - 1, y2 - 2, KirTheme.surface(PANEL_SHADE));
     }
 
     /** A sunken box, like an inventory slot. */
     public static void slot(int x1, int y1, int x2, int y2, int fill)
     {
-        Gui.drawRect(x1, y1, x2, y2, KirTheme.surface(fill));
-        Gui.drawRect(x1, y1, x2 - 1, y1 + 1, KirTheme.surface(SLOT_DARK));
-        Gui.drawRect(x1, y1, x1 + 1, y2 - 1, KirTheme.surface(SLOT_DARK));
-        Gui.drawRect(x1 + 1, y2 - 1, x2, y2, KirTheme.surface(SLOT_LIGHT));
-        Gui.drawRect(x2 - 1, y1 + 1, x2, y2, KirTheme.surface(SLOT_LIGHT));
+        KirCompat.drawRect(x1, y1, x2, y2, KirTheme.surface(fill));
+        KirCompat.drawRect(x1, y1, x2 - 1, y1 + 1, KirTheme.surface(SLOT_DARK));
+        KirCompat.drawRect(x1, y1, x1 + 1, y2 - 1, KirTheme.surface(SLOT_DARK));
+        KirCompat.drawRect(x1 + 1, y2 - 1, x2, y2, KirTheme.surface(SLOT_LIGHT));
+        KirCompat.drawRect(x2 - 1, y1 + 1, x2, y2, KirTheme.surface(SLOT_LIGHT));
     }
 
     /**
@@ -125,7 +125,7 @@ public class StorageUI
      */
     public static void button(Minecraft mc, int x, int y, int w, int h, int state)
     {
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, mc.renderEngine.getTexture("/gui/gui.png"));
+        KirCompat.bindTexture(mc, "/gui/gui.png");
         KirTheme.textureColor();
         int v = 46 + state * 20;
         int lw = w / 2;
@@ -182,11 +182,11 @@ public class StorageUI
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
-        RenderHelper.enableGUIStandardItemLighting();
+        KirCompat.enableGuiItemLighting();
 
         try
         {
-            itemRenderer.renderItemIntoGUI(mc.fontRenderer, mc.renderEngine, stack, x, y);
+            KirCompat.renderItemIntoGUI(itemRenderer, mc, stack, x, y);
         }
         catch (Exception e)
         {
@@ -219,20 +219,72 @@ public class StorageUI
      */
     public static void tab(Minecraft mc, int x, int panelTop, int column, boolean selected)
     {
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, mc.renderEngine.getTexture("/gui/allitems.png"));
+        if (!StorageCompat.HAS_CREATIVE_TABS)
+        {
+            drawnTab(x, panelTop, selected);
+            return;
+        }
+
+        KirCompat.bindTexture(mc, "/gui/allitems.png");
         KirTheme.textureColor();
         GL11.glDisable(GL11.GL_LIGHTING);
         gui.drawTexturedModalRect(x, panelTop - 28, column * 28, selected ? 32 : 0, 28, 32);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
+    /**
+     * A tab drawn like allitems.png's, for the versions before 1.3, whose allitems.png is the old creative
+     * inventory (Beta 1.7.3 has none): the selected tab runs into the panel, the others stand behind it.
+     */
+    private static void drawnTab(int x, int panelTop, boolean selected)
+    {
+        int top = panelTop - (selected ? 28 : 26);
+        int bottom = selected ? panelTop + 3 : panelTop;
+        int fill = KirTheme.surface(selected ? PANEL : 0xFFA0A0A0);
+        KirCompat.drawRect(x + 2, top, x + 26, top + 1, 0xFF000000);
+        KirCompat.drawRect(x + 1, top + 1, x + 2, top + 2, 0xFF000000);
+        KirCompat.drawRect(x + 26, top + 1, x + 27, top + 2, 0xFF000000);
+        KirCompat.drawRect(x, top + 2, x + 1, bottom, 0xFF000000);
+        KirCompat.drawRect(x + 27, top + 2, x + 28, bottom, 0xFF000000);
+        KirCompat.drawRect(x + 2, top + 1, x + 26, bottom, fill);
+        KirCompat.drawRect(x + 1, top + 2, x + 27, bottom, fill);
+        KirCompat.drawRect(x + 2, top + 1, x + 25, top + 3, KirTheme.surface(PANEL_LIGHT));
+        KirCompat.drawRect(x + 1, top + 2, x + 3, bottom, KirTheme.surface(PANEL_LIGHT));
+        KirCompat.drawRect(x + 25, top + 3, x + 27, bottom, KirTheme.surface(PANEL_SHADE));
+    }
+
     /** The creative menu's scroll knob, 12 x 15. */
     public static void knob(Minecraft mc, int x, int y, boolean enabled)
     {
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, mc.renderEngine.getTexture("/gui/allitems.png"));
+        if (!StorageCompat.HAS_CREATIVE_TABS)
+        {
+            // Drawn as allitems.png's knob looks, before 1.3 (see drawnTab).
+            KirCompat.drawRect(x, y, x + 12, y + 15, KirTheme.surface(enabled ? PANEL : SLOT));
+            KirCompat.drawRect(x, y, x + 11, y + 1, KirTheme.surface(PANEL_LIGHT));
+            KirCompat.drawRect(x, y, x + 1, y + 14, KirTheme.surface(PANEL_LIGHT));
+            KirCompat.drawRect(x + 1, y + 14, x + 12, y + 15, KirTheme.surface(PANEL_SHADE));
+            KirCompat.drawRect(x + 11, y + 1, x + 12, y + 15, KirTheme.surface(PANEL_SHADE));
+            return;
+        }
+
+        KirCompat.bindTexture(mc, "/gui/allitems.png");
         KirTheme.textureColor();
         gui.drawTexturedModalRect(x, y, enabled ? 232 : 244, 0, 12, 15);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Puts text on the system clipboard, as GuiScreen.setClipboardString does from 1.3 (through AWT on every version). */
+    public static void setClipboard(String text)
+    {
+        try
+        {
+            java.awt.datatransfer.StringSelection selection = new java.awt.datatransfer.StringSelection(text);
+            java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, (java.awt.datatransfer.ClipboardOwner)null);
+        }
+        catch (Exception e)
+        {
+            // No clipboard (headless, or another program holds it).
+        }
     }
 
     /** A sunken bar filled to a fraction, green to red as it fills. */
@@ -245,8 +297,8 @@ public class StorageUI
         if (fill > 0)
         {
             int color = fraction < 0.6F ? 0xFF3FB34F : (fraction < 0.85F ? 0xFFD9A426 : 0xFFD94040);
-            Gui.drawRect(x + 1, y + 1, x + 1 + fill, y + h - 1, KirTheme.surface(color));
-            Gui.drawRect(x + 1, y + 1, x + 1 + fill, y + 2, 0x40FFFFFF);
+            KirCompat.drawRect(x + 1, y + 1, x + 1 + fill, y + h - 1, KirTheme.surface(color));
+            KirCompat.drawRect(x + 1, y + 1, x + 1 + fill, y + 2, 0x40FFFFFF);
         }
     }
 
@@ -260,7 +312,7 @@ public class StorageUI
     public static void count(Minecraft mc, FontRenderer font, long n, int x, int y)
     {
         String s = StorageData.compact(n);
-        int scale = new ScaledResolution(mc.gameSettings, mc.displayWidth, mc.displayHeight).getScaleFactor();
+        int scale = KirCompat.scaleFactor(KirCompat.scaledResolution(mc));
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
 
@@ -295,8 +347,8 @@ public class StorageUI
         GL11.glTranslatef((float)(x + 16), (float)(y + 16), 0.0F);
         GL11.glScalef(f, f, 1.0F);
         // A tag with a rounded top-left corner, flush with the slot's bottom-right edge.
-        Gui.drawRect(-w - 1, -8, 0, 0, COUNT_TAG);
-        Gui.drawRect(-w, -9, 0, -8, COUNT_TAG);
+        KirCompat.drawRect(-w - 1, -8, 0, 0, COUNT_TAG);
+        KirCompat.drawRect(-w, -9, 0, -8, COUNT_TAG);
         font.drawStringWithShadow(digits, -w, -8, 0xFFFFFF);
         font.drawStringWithShadow(unit, -w + font.getStringWidth(digits), -8, unit.startsWith("M") ? 0x7FD4FF : 0xFFD24F);
         GL11.glPopMatrix();
@@ -325,8 +377,8 @@ public class StorageUI
         }
 
         int left = right - w - 1;
-        Gui.drawRect(left - 1, bottom - 6, right, bottom, COUNT_TAG);
-        Gui.drawRect(left, bottom - 7, right, bottom - 6, COUNT_TAG);
+        KirCompat.drawRect(left - 1, bottom - 6, right, bottom, COUNT_TAG);
+        KirCompat.drawRect(left, bottom - 7, right, bottom - 6, COUNT_TAG);
         int cx = left;
 
         for (int i = 0; i < s.length(); i++)
@@ -349,7 +401,7 @@ public class StorageUI
                 {
                     if (rows[r].charAt(k) == '#')
                     {
-                        Gui.drawRect(cx + k, bottom - 6 + r, cx + k + 1, bottom - 5 + r, color);
+                        KirCompat.drawRect(cx + k, bottom - 6 + r, cx + k + 1, bottom - 5 + r, color);
                     }
                 }
             }
@@ -507,15 +559,19 @@ public class StorageUI
 
         public void drawButton(Minecraft mc, int mx, int my)
         {
-            if (!drawButton)
+            if (!KirCompat.buttonVisible(this))
             {
                 return;
             }
 
-            boolean over = mx >= xPosition && my >= yPosition && mx < xPosition + width && my < yPosition + height;
+            int x = KirCompat.buttonX(this);
+            int y = KirCompat.buttonY(this);
+            int w = KirCompat.buttonWidth(this);
+            int h = KirCompat.buttonHeight(this);
+            boolean over = mx >= x && my >= y && mx < x + w && my < y + h;
             int state = getHoverState(over);
-            StorageUI.button(mc, xPosition, yPosition, width, height, state);
-            StorageUI.buttonText(mc.fontRenderer, displayString, xPosition, yPosition, width, height, state);
+            StorageUI.button(mc, x, y, w, h, state);
+            StorageUI.buttonText(mc.fontRenderer, displayString, x, y, w, h, state);
         }
     }
 }

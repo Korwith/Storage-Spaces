@@ -1,46 +1,71 @@
 package net.minecraft.src;
 
-import java.lang.reflect.Field;
 import net.minecraft.client.Minecraft;
 
 /**
  * Stands in for the player controller while a Storage Space is being selected: left-click picks
  * corner 1, right-click corner 2, and nothing is broken, placed, used or attacked. Blocks can be
  * picked further away than usual (the Reach setting). Swapped in only for selection mode and put
- * back after.
+ * back after; it takes over the real controller's state (connection, game mode) while it stands in.
+ *
+ * Copy for 1.3.2 to 1.6.4 (versions/1.7.10 and layers/pre-integrated-server have their own): from 1.3 the
+ * controller is always a PlayerControllerMP, which talks to the integrated server too.
  */
 public class StorageSelectController extends PlayerControllerMP
 {
-    private final PlayerControllerMP original;
+    private static PlayerControllerMP original;
+    private static StorageSelectController current;
 
-    public StorageSelectController(Minecraft mc, PlayerControllerMP original)
+    private StorageSelectController(Minecraft mc)
     {
-        super(mc, mc.getSendQueue());
-        this.original = original;
+        super(mc, (NetClientHandler)null);
+    }
 
-        // Same game mode as the real controller (creative flight, HUD).
+    /** Swaps the stand-in in; false if it can't be (no controller). */
+    static boolean begin(Minecraft mc)
+    {
+        end(mc);
+        PlayerControllerMP real = mc.playerController;
+
+        if (real == null)
+        {
+            return false;
+        }
+
+        StorageSelectController stand = new StorageSelectController(mc);
+
         try
         {
-            Field[] fields = PlayerControllerMP.class.getDeclaredFields();
-
-            for (int i = 0; i < fields.length; i++)
-            {
-                if (fields[i].getType() == EnumGameType.class)
-                {
-                    fields[i].setAccessible(true);
-                    fields[i].set(this, fields[i].get(original));
-                }
-            }
+            StorageReflection.copyFields(PlayerControllerMP.class, real, stand);
         }
         catch (Exception e)
         {
-            e.printStackTrace();
+            KirUtil.log("Storage Spaces: can't stand in for the player controller", e);
+            return false;
         }
+
+        original = real;
+        current = stand;
+        mc.playerController = stand;
+        return true;
     }
 
-    public PlayerControllerMP getOriginal()
+    /** Puts the real controller back, unless the game replaced the stand-in itself (a new world). */
+    static void end(Minecraft mc)
     {
-        return original;
+        if (current != null && mc.playerController == current)
+        {
+            mc.playerController = original;
+        }
+
+        current = null;
+        original = null;
+    }
+
+    /** Whether the stand-in is still the game's controller. */
+    static boolean isActive(Minecraft mc)
+    {
+        return current != null && mc.playerController == current;
     }
 
     public void clickBlock(int x, int y, int z, int side)
