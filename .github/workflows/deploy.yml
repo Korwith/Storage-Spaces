@@ -3,7 +3,8 @@ name: Build Storage Spaces
 # Builds the obfuscated mod zip for every Minecraft version in versions/ (see ci/layout.py) with MCPCommit, against
 # the Kirmod of the same version: Kirmod is checked out into kirmod/ and laid out by its own ci/layout.py. Each
 # version's MCP pack, ModLoader and patches come from Kirmod's versions/<minecraft>/omnimcp.json.
-# Pushing a tag like v1.3 also publishes every zip as a GitHub release.
+# Pushing a tag like v1.3 (or v1.3-build2) also publishes every zip as a GitHub release, and each as its own
+# version of https://modrinth.com/mod/storage-spaces.
 
 on:
   push:
@@ -22,6 +23,11 @@ jobs:
       list: ${{ steps.list.outputs.list }}
     steps:
       - uses: actions/checkout@v4
+
+      # vVERSION or vVERSION-buildN, naming the plugin's version: fails before the builds rather than after.
+      - name: Check the release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python3 ci/modrinth.py --tag "$GITHUB_REF_NAME" --label
 
       - id: list
         name: List the Minecraft versions
@@ -64,20 +70,59 @@ jobs:
       - uses: actions/checkout@v4
 
       # MCPCommit uploads each zip as an artifact named after it: mod_KirmodStorageSpaces-VERSION-mcMINECRAFT.zip.
-      - uses: actions/download-artifact@v4
+      # v8 with skip-decompress: older versions unzip each mod zip (they are uploaded with archive: false) into dist/.
+      - uses: actions/download-artifact@v8
         with:
           pattern: mod_KirmodStorageSpaces-*
           path: dist
           merge-multiple: true
+          skip-decompress: true
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSIONS: ${{ join(fromJson(needs.versions.outputs.list), ', ') }}
         run: |
-          version=$(sed -n 's/.*new KirPlugin("Storage Spaces", "\([^"]*\)".*/\1/p' src/net/minecraft/src/mod_KirmodStorageSpaces.java)
+          label=$(python3 ci/modrinth.py --tag "$GITHUB_REF_NAME" --label)
           ls -la dist
           gh release create "$GITHUB_REF_NAME" dist/*.zip \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Storage Spaces $version for Minecraft $VERSIONS" \
+            --title "Storage Spaces $label for Minecraft $VERSIONS" \
             --generate-notes
+
+  # The same zips as the GitHub release, each as its own version of https://modrinth.com/mod/storage-spaces,
+  # requiring Kirmod, with the release's notes as changelog. See ci/modrinth.py for the version numbers;
+  # re-running uploads only what Modrinth doesn't have yet.
+  modrinth:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: release
+    runs-on: ubuntu-latest
+    concurrency:
+      group: modrinth
+    steps:
+      - uses: actions/checkout@v4
+
+      # v8 with skip-decompress: older versions unzip each mod zip (they are uploaded with archive: false) into dist/.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mod_KirmodStorageSpaces-*
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+
+      - name: Get the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body
+            echo
+            echo "[GitHub release]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME)"
+          } > "$RUNNER_TEMP/changelog.md"
+
+      - name: Publish to Modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_API_KEY }}
+          MODRINTH_PROJECT: storage-spaces
+          MODRINTH_KIRMOD: kirmod
+        run: python3 ci/modrinth.py --tag "$GITHUB_REF_NAME" --dist dist --changelog "$RUNNER_TEMP/changelog.md"

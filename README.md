@@ -11,7 +11,9 @@ Install Kirmod (1.39 or later) for your Minecraft version first (see Kirmod's RE
 
 Every push is built by GitHub Actions with [MCPCommit](https://github.com/Korwith/MCPCommit): one build per Minecraft
 version in `versions/`, each giving `mod_KirmodStorageSpaces-<version>-mc<minecraft>.zip` in the run's artifacts.
-Pushing a tag like `v1.3` also publishes all of them as a GitHub release.
+Pushing a tag like `v1.3` (or `v1.3-build2` for a rebuild of the same version) also publishes all of them as a GitHub
+release, and each as its own version of [Storage Spaces on Modrinth](https://modrinth.com/mod/storage-spaces)
+(`ci/modrinth.py`, using the `MODRINTH_API_KEY` repository secret).
 
 Storage Spaces compiles against Kirmod, laid out for the same Minecraft version. `ci/layout.py <minecraft>` does both
 layouts in `build/<minecraft>/` (Kirmod's with Kirmod's own `ci/layout.py`, from a Kirmod checkout in `kirmod/` or
