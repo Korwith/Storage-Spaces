@@ -2,6 +2,9 @@
 A plugin for the vanilla enhancement mod (Kirmod) for Minecraft Beta 1.7.3, 1.0, 1.1, 1.2.5, 1.3.2, 1.4.7, 1.5.2, 1.6.4
 and 1.7.10: name areas of the world that hold chests and see what is in them, added up per area and over all of them.
 
+[![Download](https://img.shields.io/badge/Download-latest%20builds-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Korwith/Storage-Spaces/tree/downloads)
+[![Releases](https://img.shields.io/badge/Releases-tagged-1f6feb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Korwith/Storage-Spaces/releases)
+
 ## Installing
 
 Install Kirmod (1.39 or later) for your Minecraft version first (see Kirmod's README), then put
@@ -11,6 +14,8 @@ Install Kirmod (1.39 or later) for your Minecraft version first (see Kirmod's RE
 
 Every push is built by GitHub Actions with [MCPCommit](https://github.com/Korwith/MCPCommit): one build per Minecraft
 version in `versions/`, each giving `mod_KirmodStorageSpaces-<version>-mc<minecraft>.zip` in the run's artifacts.
+A push to `main` then updates the [downloads branch](https://github.com/Korwith/Storage-Spaces/tree/downloads), whose
+README links each version's newest build (`ci/downloads.sh` writes the same page locally, as `DOWNLOADS.md`).
 Pushing a tag like `v1.3` (or `v1.3-build2` for a rebuild of the same version) also publishes all of them as a GitHub
 release, and each as its own version of [Storage Spaces on Modrinth](https://modrinth.com/mod/storage-spaces)
 (`ci/modrinth.py`, using the `MODRINTH_API_KEY` repository secret).

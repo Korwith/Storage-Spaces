@@ -60,6 +60,42 @@ jobs:
         with:
           config: build/storagespaces/omnimcp.json
 
+  # Publishes the downloads table (ci/downloads.sh) as the README.md of the `downloads` branch.
+  downloads:
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: downloads
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # ci/downloads.py builds the page with Kirmod's own ci/downloads.py, so it looks like Kirmod's and Extras'.
+      - name: Check out Kirmod
+        uses: actions/checkout@v4
+        with:
+          repository: Korwith/Kirmod
+          path: kirmod
+
+      - name: Write the downloads table
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: STORAGE_SPACES_REPO="$GITHUB_REPOSITORY" ci/downloads.sh "$RUNNER_TEMP/DOWNLOADS.md"
+
+      - name: Push it to the downloads branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan downloads
+          git rm -rfq --cached .
+          cp "$RUNNER_TEMP/DOWNLOADS.md" README.md
+          git add README.md
+          git commit -qm "Downloads for ${GITHUB_SHA::7}"
+          git push --force origin downloads
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [versions, build]
