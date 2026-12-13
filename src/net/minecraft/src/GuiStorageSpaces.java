@@ -1998,7 +1998,7 @@ public class GuiStorageSpaces extends GuiScreen
                     what.add(keys.get(i));
                     names.add(StorageData.itemName(((Integer)keys.get(i)).intValue()));
                     values.add(Long.valueOf(v));
-                    colors.add(Integer.valueOf(StorageUI.PIE_COLORS[i]));
+                    colors.add(Integer.valueOf(KirPieChart.COLORS[i]));
                 }
                 else
                 {
@@ -2052,7 +2052,7 @@ public class GuiStorageSpaces extends GuiScreen
 
     private int hotSlice(int mx, int my)
     {
-        int slice = StorageUI.sliceAt(mx, my, pieX, pieY, pieR, pieFractions);
+        int slice = KirPieChart.sliceAt(mx, my, pieX, pieY, pieR, pieFractions);
 
         if (slice >= 0)
         {
@@ -2095,7 +2095,15 @@ public class GuiStorageSpaces extends GuiScreen
         }
 
         int hot = hotSlice(mx, my);
-        StorageUI.pie(pieX, pieY, pieR, pieFractions, pieColors, hot);
+        // Kirmod's pie chart, its slices coated for the Dark Theme like the rest of the screen's surfaces.
+        int[] themed = new int[pieColors.length];
+
+        for (int i = 0; i < themed.length; i++)
+        {
+            themed[i] = KirTheme.surface(0xFF000000 | pieColors[i]);
+        }
+
+        KirPieChart.draw(pieX, pieY, pieR, pieFractions, themed, hot);
 
         // Percent labels on the big slices.
         double start = 0.0D;

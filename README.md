@@ -7,7 +7,7 @@ and 1.7.10: name areas of the world that hold chests and see what is in them, ad
 
 ## Installing
 
-Install Kirmod (1.39 or later) for your Minecraft version first (see Kirmod's README), then put
+Install Kirmod (1.40 or later) for your Minecraft version first (see Kirmod's README), then put
 `mod_KirmodStorageSpaces-<version>-mc<minecraft>.zip` for the same Minecraft version in `.minecraft/mods/`.
 
 ## Building

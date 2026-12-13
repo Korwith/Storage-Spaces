@@ -54,7 +54,7 @@ def page(kd, versions, repo):
             kd.button(kd.KIRMOD_REPO, kir.get(('full', mc)), 'Kirmod', kd.GREEN),
             kd.button(kd.KIRMOD_REPO, kir.get(('lite', mc)), 'Lite', kd.BLUE), kd.optifine_cell(vdir, mc)))
     out += ['', '- **Storage Spaces**: the plugin; goes in `.minecraft/mods/`.',
-            '- **Kirmod / Kirmod Lite**: Storage Spaces needs one of them (1.39 or later), for the same Minecraft '
+            '- **Kirmod / Kirmod Lite**: Storage Spaces needs one of them (1.40 or later), for the same Minecraft '
             'version.',
             '- **OptiFine**: optional, and not inside Kirmod\'s zips. This is the build made for that version of '
             'Kirmod, from [OptiArchive](https://github.com/%s); install it into the game jar to turn on Kirmod\'s '

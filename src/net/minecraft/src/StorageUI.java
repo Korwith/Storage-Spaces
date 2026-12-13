@@ -6,10 +6,10 @@ import org.lwjgl.opengl.GL12;
 
 /**
  * The look of the Storage Spaces screens: vanilla's container style (the grey inventory panel, sunken
- * slots, gui.png buttons) drawn at any size, the creative menu's tabs and scroll knob, and pie charts.
+ * slots, gui.png buttons) drawn at any size, the creative menu's tabs and scroll knob. The pie charts are Kirmod's (KirPieChart, Kirmod 1.40).
  *
  * Kirmod's Dark Theme (Interface tab, Kirmod 1.30) applies here like on every plugin screen: the
- * surfaces (panel, slots, wells, rows, buttons, tabs, the knob, bars and pie slices) are drawn through
+ * surfaces (panel, slots, wells, rows, buttons, tabs, the knob and bars; GuiStorageSpaces coats the pie slices it gives KirPieChart) are drawn through
  * KirTheme, which coats them when the theme is on. Items and text are drawn after them and are not
  * darkened; the text colors below are lightened by KirTheme so they read on the darker panel. This
  * replaces Storage Spaces' own Light/Dark theme (Storage Spaces plugin 1.0).
@@ -37,8 +37,6 @@ public class StorageUI
     public static final int OVERLAY = 0xC0C6C6C6;
     /** An item slot holding the located item. */
     public static final int LOCATED = 0xFF5FBF6F;
-    public static final int PIE_RIM = 0xFF373737;
-    public static final int PIE_LINE = 0xE6D9D9D9;
     public static final int PIE_OTHER = 0x8F8F8F;
     public static final int PIE_EMPTY = 0xE8E8E8;
 
@@ -408,145 +406,6 @@ public class StorageUI
 
             cx += rows[0].length() + 1;
         }
-    }
-
-    /** Slice colours: distinct in hue and lightness, readable with the Dark Theme on or off. */
-    public static final int[] PIE_COLORS = new int[] {0x3F7FD9, 0xE0763A, 0x4FB34F, 0xD9C326, 0x9B59D0, 0x2FB8B0, 0xD94F7F, 0x8C6A3F, 0x6F8FAF, 0xB0D94F, 0xD98FD9, 0x5F5F5F};
-
-    /**
-     * A pie chart: slices from fractions (summing to 1 or less), starting at 12 o'clock and going
-     * clockwise. The hot slice is pulled out a little. A dark rim and lines between slices keep
-     * neighbours apart.
-     */
-    public static void pie(int cx, int cy, int radius, float[] fractions, int[] colors, int hot)
-    {
-        Tessellator t = Tessellator.instance;
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        // Shadow
-        disc(cx + 2, cy + 2, radius + 1, 0x40000000);
-        disc(cx, cy, radius + 1, KirTheme.surface(PIE_RIM));
-        double start = 0.0D;
-
-        for (int i = 0; i < fractions.length; i++)
-        {
-            double sweep = fractions[i] * Math.PI * 2.0D;
-
-            if (sweep <= 0.0D)
-            {
-                continue;
-            }
-
-            double mid = start + sweep / 2.0D;
-            double ox = i == hot ? Math.sin(mid) * 3.0D : 0.0D;
-            double oy = i == hot ? -Math.cos(mid) * 3.0D : 0.0D;
-            int c = KirTheme.surface(0xFF000000 | colors[i]);
-            float r = (c >> 16 & 255) / 255.0F;
-            float g = (c >> 8 & 255) / 255.0F;
-            float b = (c & 255) / 255.0F;
-
-            if (i == hot)
-            {
-                r = Math.min(1.0F, r * 1.2F + 0.08F);
-                g = Math.min(1.0F, g * 1.2F + 0.08F);
-                b = Math.min(1.0F, b * 1.2F + 0.08F);
-            }
-
-            int steps = Math.max(2, (int)(sweep * radius / 3.0D));
-            t.startDrawing(GL11.GL_TRIANGLE_FAN);
-            t.setColorRGBA_F(r, g, b, 1.0F);
-            t.addVertex(cx + ox, cy + oy, 0.0D);
-            // The rim a little darker, for depth.
-            t.setColorRGBA_F(r * 0.82F, g * 0.82F, b * 0.82F, 1.0F);
-
-            for (int k = steps; k >= 0; k--)
-            {
-                double a = start + sweep * k / steps;
-                t.addVertex(cx + ox + Math.sin(a) * radius, cy + oy - Math.cos(a) * radius, 0.0D);
-            }
-
-            t.draw();
-            start += sweep;
-        }
-
-        if (fractions.length > 1)
-        {
-            GL11.glLineWidth(1.0F);
-            t.startDrawing(GL11.GL_LINES);
-            int line = KirTheme.surface(PIE_LINE);
-            t.setColorRGBA(line >> 16 & 255, line >> 8 & 255, line & 255, line >>> 24);
-            start = 0.0D;
-
-            for (int i = 0; i < fractions.length; i++)
-            {
-                if (fractions[i] <= 0.0F || fractions[i] >= 0.999F)
-                {
-                    start += fractions[i] * Math.PI * 2.0D;
-                    continue;
-                }
-
-                t.addVertex(cx, cy, 0.0D);
-                t.addVertex(cx + Math.sin(start) * radius, cy - Math.cos(start) * radius, 0.0D);
-                start += fractions[i] * Math.PI * 2.0D;
-            }
-
-            t.draw();
-        }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-    }
-
-    private static void disc(int cx, int cy, int radius, int argb)
-    {
-        Tessellator t = Tessellator.instance;
-        t.startDrawing(GL11.GL_TRIANGLE_FAN);
-        t.setColorRGBA((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, argb >>> 24);
-        t.addVertex(cx, cy, 0.0D);
-
-        for (int k = 64; k >= 0; k--)
-        {
-            double a = Math.PI * 2.0D * k / 64.0D;
-            t.addVertex(cx + Math.sin(a) * radius, cy - Math.cos(a) * radius, 0.0D);
-        }
-
-        t.draw();
-    }
-
-    /** Which slice (or -1) a point is over. */
-    public static int sliceAt(int mx, int my, int cx, int cy, int radius, float[] fractions)
-    {
-        double dx = mx - cx;
-        double dy = my - cy;
-
-        if (dx * dx + dy * dy > (radius + 3) * (radius + 3))
-        {
-            return -1;
-        }
-
-        double a = Math.atan2(dx, -dy);
-
-        if (a < 0.0D)
-        {
-            a += Math.PI * 2.0D;
-        }
-
-        double f = a / (Math.PI * 2.0D);
-        double sum = 0.0D;
-
-        for (int i = 0; i < fractions.length; i++)
-        {
-            sum += fractions[i];
-
-            if (f < sum)
-            {
-                return i;
-            }
-        }
-
-        return -1;
     }
 
     /** A vanilla GuiButton drawn with the theme's buttons, for screens built from controlList. */
