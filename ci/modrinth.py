@@ -67,7 +67,8 @@ def parse_tag(tag):
 
 
 def mc_label(mc):
-    return 'Beta ' + mc[1:] if mc.startswith('b') else mc
+    """'Alpha 1.2.6', 'Beta 1.7.3', '1.8.9' (as Kirmod's ci/modrinth.py)."""
+    return {'a': 'Alpha ', 'b': 'Beta '}.get(mc[:1], '') + (mc[1:] if mc[:1] in 'ab' else mc)
 
 
 def request(method, path, body=None, content_type=None, token=None, tries=4):

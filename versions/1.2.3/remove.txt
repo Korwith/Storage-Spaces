@@ -1,0 +1,3 @@
+# Paths of the build this version leaves out (see ci/layout.py).
+# There is no integrated server before 1.3, so nothing to tick on it (no IUpdatePlayerListBox either).
+src/net/minecraft/src/StorageTickable.java

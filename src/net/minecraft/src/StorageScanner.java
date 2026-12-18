@@ -114,7 +114,7 @@ public final class StorageScanner
             {
                 World world = hook.world(job[0]);
 
-                if (world != null && KirCompat.dimension(KirCompat.provider(world)) == job[0])
+                if (world != null && StorageSpacesMod.worldDim(world) == job[0])
                 {
                     scanLoaded(world, job, now, unloaded);
                 }
@@ -222,7 +222,12 @@ public final class StorageScanner
 
     public static int kindOf(TileEntity te)
     {
+//#if MC < b1.2
+        // No dispensers before Beta 1.2.
+        return te instanceof TileEntityChest ? 0 : (te instanceof TileEntityFurnace ? 2 : 4);
+//#else
         return te instanceof TileEntityChest ? 0 : (te instanceof TileEntityDispenser ? 1 : (te instanceof TileEntityFurnace ? 2 : (StorageCompat.isBrewingStand(te) ? 3 : 4)));
+//#endif
     }
 
     /**
@@ -318,8 +323,14 @@ public final class StorageScanner
             for (int i = 0; i < chunks.size(); i++)
             {
                 int[] c = (int[])chunks.get(i);
+//#if MC < b1.3
+                // Alpha keeps each chunk in a gzipped file of its own (McRegion came with Beta 1.3), named as its
+                // ChunkLoader names it.
+                File region = new File(dir, Integer.toString(c[0] & 63, 36) + "/" + Integer.toString(c[1] & 63, 36) + "/c." + Integer.toString(c[0], 36) + "." + Integer.toString(c[1], 36) + ".dat");
+//#else
                 // McRegion (.mcr) before 1.2, Anvil (.mca) from 1.2.
                 File region = new File(dir, "region/r." + (c[0] >> 5) + "." + (c[1] >> 5) + StorageCompat.REGION_EXTENSION);
+//#endif
 
                 // RegionFileCache would create a missing file.
                 if (!region.exists())
@@ -329,12 +340,16 @@ public final class StorageScanner
 
                 try
                 {
+//#if MC < b1.3
+                    DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(new java.io.FileInputStream(region))));
+//#else
                     DataInputStream in = RegionFileCache.getChunkInputStream(dir, c[0], c[1]);
 
                     if (in == null)
                     {
                         continue;
                     }
+//#endif
 
                     NBTTagCompound root = StorageCompat.readNBT(in);
                     in.close();
@@ -396,7 +411,18 @@ public final class StorageScanner
                     NBTTagCompound it = StorageCompat.compoundAt(items, k);
                     int slot = it.getByte("Slot") & 255;
                     slots = Math.max(slots, slot + 1);
+//#if MC < 1.8
                     int itemId = it.getShort("id");
+//#else
+                    // 1.8 saves an item by name ("minecraft:torch"); a number in a world from before.
+                    int itemId = it.getShort("id");
+
+                    if (it.hasKey("id", 8))
+                    {
+                        Item named = Item.getByNameOrId(it.getString("id"));
+                        itemId = named != null ? Item.getIdFromItem(named) : 0;
+                    }
+//#endif
 
                     if (itemId > 0 && KirCompat.item(itemId) != null)
                     {

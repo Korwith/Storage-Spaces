@@ -15,10 +15,15 @@ each version may lay files of its own over them. The build folder gets:
   so Storage Spaces never ships a vanilla class: those come with Kirmod.
 - src/: src/, then each folder listed in versions/<version>/layers.txt, then versions/<version>/src/, each laid
   over the last (a file replaces the one of the same path before it, or adds one); paths listed in
-  versions/<version>/remove.txt are left out. Then, as Kirmod's own layout does: the vanilla classes named in
-  Kirmod's versions/<version>/renames.txt are renamed (before 1.3: Vec3 is Vec3D, and GuiTextField is Kirmod's
-  KirTextField), the imports are corrected for the version's vanilla packages (1.6.4: Minecraft in
-  net.minecraft.src; 1.7.10: every class in a package), and for the vanilla classes that became nested (NESTED).
+  versions/<version>/remove.txt are left out. Each source then keeps the lines meant for the version, with Kirmod's
+  preprocessor (//#if MC >= 1.5 / //#elif / //#else / //#endif; see Kirmod's ci/layout.py, preprocess). Then, as
+  Kirmod's own layout does: the vanilla classes and members named in Kirmod's versions/<version>/renames.txt are
+  renamed (before 1.3: Vec3 is Vec3D, and GuiTextField is Kirmod's KirTextField; Alpha: Beta 1.7.3's member names
+  renamed to Alpha's by searge number; 1.8: Tessellator is Kirmod's KirTess), then those this repository's
+  versions/<version>/renames.txt names ("<name> <new name>" lines), the imports are corrected for the version's
+  vanilla packages (1.6.4: Minecraft in net.minecraft.src; 1.7.10: every class in a package), and for the vanilla
+  classes that became nested (NESTED). Characters past ASCII are written as \\uXXXX (MCP 2.x compiles with
+  ISO-8859-1), and for Alpha 1.1.2_01 (RevEng) every source moves into the default package, as Kirmod's do.
 - src/net/minecraft/src/StorageReflectionNames.java, generated: the obfuscated names of every vanilla field and
   method Storage Spaces looks up by reflection (StorageReflection.findField(MinecraftServer.class, "playersOnline")
   and the like), from Kirmod's versions/<version>/mappings.tsv.gz. Kirmod's own KirNames only lists Kirmod's names
@@ -26,9 +31,13 @@ each version may lay files of its own over them. The build folder gets:
   and so the CI build, instead of quietly turning a feature off in game.
 - omnimcp.json: Kirmod's versions/<version>/omnimcp.json for the toolchain (Minecraft version, MCP pack,
   ModLoader, exclude), then omnimcp.json at the root of this repository (name, version, file name), then
-  versions/<version>/omnimcp.json, each overriding the one before, with its paths pointed at the above.
+  versions/<version>/omnimcp.json, each overriding the one before, with its paths pointed at the above. Kirmod's
+  Alpha "libraries" (compile-only copies of Risugami's BaseMod and ModLoader) are added to the libraries, and Alpha
+  1.1.2_01's "names" (the decompiled game renamed to Alpha 1.2.6's names) is taken as it is.
 
-The versions are the folders of versions/ that have an omnimcp.json (and Kirmod must have the same version).
+The versions are the folders of versions/ that have an omnimcp.json (and Kirmod must have the same version); --list
+leaves out those with a disabled.txt (not built by CI until Kirmod, or the port, is ready). Such a version can
+still be laid out by name.
 
 KIRMOD_DIR (or --kirmod): checkout of the Kirmod repository (default: <repo>/kirmod if present, else <repo>/../Kirmod).
 """
@@ -47,6 +56,11 @@ JAVA_DIR = os.path.join('net', 'minecraft', 'src')
 # The keys of Kirmod's version config Storage Spaces takes as they are: what to build against, not what to call it.
 TOOLCHAIN = ('minecraft', 'mcp', 'sides', 'exclude', 'jar_mods', 'java')
 
+# The keys of Kirmod's version config whose paths are Kirmod's (relative to its versions/<version>/) and are taken
+# too: Alpha's compile-only BaseMod and ModLoader ("libraries", added to Kirmod's sources), and Alpha 1.1.2_01's
+# "names" (the decompiled game renamed to Alpha 1.2.6's names).
+KIRMOD_PATHS = ('libraries', 'names')
+
 # Storage Spaces' reflection helper, whose (owner, name) arguments are checked at its callers, like KirUtil in Kirmod.
 HELPERS = ('StorageReflection.java',)
 NAMES_CLASS = 'StorageReflectionNames'
@@ -61,12 +75,18 @@ def fail(msg):
 
 
 def version_key(version):
-    """Sorts Minecraft versions: b1.7.3 before 1.0, then releases by number (as Kirmod's ci/optifine.py)."""
-    return (0 if version.startswith('b') else 1, [int(x) for x in re.findall(r'\d+', version)])
+    """Sorts Minecraft versions as Kirmod's ci/optifine.py does: alpha (a1.2.6) before beta (b1.7.3) before 1.0."""
+    stage = {'a': 0, 'b': 1}.get(version[:1], 2)
+    return (stage, [int(x) for x in re.findall(r'\d+', version)])
 
 
-def versions():
-    return sorted((v for v in os.listdir(VERSIONS) if os.path.isfile(os.path.join(VERSIONS, v, 'omnimcp.json'))),
+def versions(include_disabled=False):
+    """
+    The versions, oldest first (CI's build matrix and ci/modrinth.py's order). A version with a disabled.txt (why, in
+    a comment) is left out, and so out of CI, the release and Modrinth; it can still be laid out by name.
+    """
+    return sorted((v for v in os.listdir(VERSIONS) if os.path.isfile(os.path.join(VERSIONS, v, 'omnimcp.json'))
+                   and (include_disabled or not os.path.isfile(os.path.join(VERSIONS, v, 'disabled.txt')))),
                   key=version_key)
 
 
@@ -138,6 +158,68 @@ def fix_nested_imports(kl, version, src):
                 with open(path, 'w', encoding='utf-8', newline='\n') as fh:
                     fh.write(text[:at] + '\n' + ''.join(extra) + text[at:])
                 changed += 1
+    return changed
+
+
+def drop_stale_imports(kl, version, src, libs):
+    """
+    Drops the imports that Kirmod's renames.txt turned into imports of Kirmod's own classes (1.8: "GL11 KirGL" makes
+    import org.lwjgl.opengl.GL11 into import org.lwjgl.opengl.KirGL). Kirmod's layout drops these only in Kirmod's own
+    sources, where the class is; here it is in the libraries (Kirmod's laid-out src/), in net.minecraft.src.
+    """
+    ours = set()
+    for line in kl.read_list(os.path.join(kl.VERSIONS, version, 'renames.txt')):
+        pair = line.split()
+        if len(pair) == 2 and pair[0] not in ('members', 'keep', 'package') \
+                and os.path.isfile(os.path.join(libs, JAVA_DIR, pair[1] + '.java')):
+            ours.add(pair[1])
+    if not ours:
+        return 0
+    names = '|'.join(map(re.escape, sorted(ours)))
+    stale = re.compile(r'^import\s+(?!net\.minecraft\.src\.)[\w.]+\.(%s)\s*;[ \t]*\n' % names, re.M)
+    changed = 0
+    for base, _, files in os.walk(src):
+        for name in files:
+            if name.endswith('.java'):
+                path = os.path.join(base, name)
+                with open(path, encoding='utf-8') as fh:
+                    text = fh.read()
+                new = stale.sub('', text)
+                if new != text:
+                    with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+                        fh.write(new)
+                    changed += 1
+    return changed
+
+
+def own_renames(kl, version, src):
+    """
+    Renames as this repository's versions/<version>/renames.txt says, after Kirmod's: "<name> <new name>" a line,
+    whole words, in code and text alike (for vanilla classes Storage Spaces names that Kirmod's sources don't).
+    """
+    pairs = []
+    path = os.path.join(VERSIONS, version, 'renames.txt')
+    for line in kl.read_list(path):
+        pair = line.split()
+        if len(pair) != 2:
+            fail('%s: "%s" is not "<name> <new name>"' % (os.path.relpath(path, ROOT), line))
+        pairs.append(pair)
+    if not pairs:
+        return 0
+    table = dict(pairs)
+    pattern = re.compile(r'\b(%s)\b' % '|'.join(re.escape(a) for a in table))
+    changed = 0
+    for base, _, files in os.walk(src):
+        for name in files:
+            if name.endswith('.java'):
+                path = os.path.join(base, name)
+                with open(path, encoding='utf-8') as fh:
+                    text = fh.read()
+                new = pattern.sub(lambda m: table[m.group(1)], text)
+                if new != text:
+                    with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+                        fh.write(new)
+                    changed += 1
     return changed
 
 
@@ -233,8 +315,8 @@ def main():
     if args.list:
         print('\n'.join(versions()))
         return
-    if args.version not in versions():
-        fail('no versions/%s/omnimcp.json; versions: %s' % (args.version, ', '.join(versions())))
+    if args.version not in versions(include_disabled=True):
+        fail('no versions/%s/omnimcp.json; versions: %s' % (args.version, ', '.join(versions(include_disabled=True))))
 
     kirmod = find_kirmod(args.kirmod)
     kvdir = os.path.join(kirmod, 'versions', args.version)
@@ -274,6 +356,8 @@ def main():
             os.remove(path)
         else:
             fail('remove: %s is not in the build' % rel)
+    if hasattr(kl, 'preprocess'):
+        kl.preprocess(args.version, src)
 
     clash = sorted(class_names(src) & class_names(libs))
     if clash:
@@ -281,25 +365,44 @@ def main():
 
     # Kirmod's renames.txt for this version: Storage Spaces names vanilla classes as Kirmod's shared code does.
     kl.rename_types(args.version, src)
+    drop_stale_imports(kl, args.version, src, libs)
+    own_renames(kl, args.version, src)
     kl.fix_imports(args.version, src)
     fix_nested_imports(kl, args.version, src)
     nf, nm = make_names(kl, args.version, src, args.lenient_names)
+    if hasattr(kl, 'ascii_sources'):
+        kl.ascii_sources(src)  # MCP 2.x (Alpha) compiles with ISO-8859-1
+    # Alpha 1.1.2_01 (RevEng): every class in the default package (Kirmod's own layout did the same to kirmod/src).
+    flat = hasattr(kl, 'default_package') and kl.default_package(args.version, src)
 
     kcfg = load_json(os.path.join(kvdir, 'omnimcp.json'))
     cfg = {k: kcfg[k] for k in TOOLCHAIN if k in kcfg}
     cfg.update(load_json(os.path.join(ROOT, 'omnimcp.json')))
     cfg.update(load_json(os.path.join(vdir, 'omnimcp.json')))
+    if flat:
+        cfg['version'] = dict(cfg['version'], file=cfg['version']['file'].replace('src/net/minecraft/src/', 'src/'))
     if 'jar_mods' in cfg:
         # Kirmod's paths (ModLoader-1.4.7.zip) are relative to Kirmod's version folder.
         cfg['jar_mods'] = {side: [os.path.relpath(os.path.join(kvdir, i), out) if isinstance(i, str) else i
                                   for i in items] for side, items in cfg['jar_mods'].items()}
     exclude = list(cfg.get('exclude') or [])
     for cls in patched_classes(patches):
+        if flat:
+            cls = cls[len('net/minecraft/src/'):] if cls.startswith('net/minecraft/src/') else cls
         if cls not in exclude:
             exclude.append(cls)
     cfg['exclude'] = exclude
     cfg['sources'] = {'client': 'src'}
-    cfg['libraries'] = {'client': 'kirmod/src'}
+    libraries = ['kirmod/src']
+    kpaths = {}
+    for key in KIRMOD_PATHS:
+        for side, v in (kcfg.get(key) or {}).items():
+            kpaths.setdefault(key, {})[side] = [os.path.relpath(os.path.join(kvdir, p), out)
+                                                for p in (v if isinstance(v, list) else [v])]
+    libraries += kpaths.get('libraries', {}).get('client', [])
+    cfg['libraries'] = {'client': libraries if len(libraries) > 1 else libraries[0]}
+    if 'names' in kpaths:
+        cfg['names'] = {side: v[0] for side, v in kpaths['names'].items()}
     cfg['patches'] = {'client': 'patches'}
     with open(os.path.join(out, 'omnimcp.json'), 'w', encoding='utf-8') as fh:
         json.dump(cfg, fh, indent=2)

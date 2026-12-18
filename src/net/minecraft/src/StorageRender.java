@@ -18,13 +18,19 @@ public class StorageRender
             return;
         }
 
-        int dim = mc.thePlayer.dimension;
-        double ox = RenderManager.renderPosX;
-        double oy = RenderManager.renderPosY;
-        double oz = RenderManager.renderPosZ;
+        int dim = StorageSpacesMod.playerDim(mc);
+        double ox = renderPosX();
+        double oy = renderPosY();
+        double oz = renderPosZ();
         GL11.glPushMatrix();
+//#if MC < 1.8
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LINE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_COLOR_BUFFER_BIT);
         GL11.glTranslated(-ox, -oy, -oz);
+//#else
+        // Kirmod's KirGL (GL11 on 1.8) has neither GL_LINE_BIT (4) nor GL_DEPTH_BUFFER_BIT (0x100), nor glTranslated.
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | 4 | GL11.GL_CURRENT_BIT | 0x100 | GL11.GL_COLOR_BUFFER_BIT);
+        GL11.glTranslatef((float)-ox, (float)-oy, (float)-oz);
+//#endif
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_CULL_FACE);
@@ -215,10 +221,14 @@ public class StorageRender
     /** A name tag like a player's, readable through walls, growing less than distance so far ones stay legible. */
     private static void label(Minecraft mc, String text, String sub, double x, double y, double z, int rgb)
     {
+//#if MC < 1.8
         RenderManager rm = RenderManager.instance;
-        double dx = x - RenderManager.renderPosX;
-        double dy = y - RenderManager.renderPosY;
-        double dz = z - RenderManager.renderPosZ;
+//#else
+        RenderManager rm = KirCompat.renderManager();
+//#endif
+        double dx = x - renderPosX();
+        double dy = y - renderPosY();
+        double dz = z - renderPosZ();
         double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
         if (dist > 160.0D)
@@ -229,8 +239,12 @@ public class StorageRender
         FontRenderer f = mc.fontRenderer;
         float scale = 0.016666668F * 1.6F * (float)Math.max(1.0D, dist / 12.0D);
         GL11.glPushMatrix();
+//#if MC < 1.8
         GL11.glTranslated(x, y, z);
         GL11.glNormal3f(0.0F, 1.0F, 0.0F);
+//#else
+        GL11.glTranslatef((float)x, (float)y, (float)z);
+//#endif
         GL11.glRotatef(-rm.playerViewY, 0.0F, 1.0F, 0.0F);
         GL11.glRotatef(rm.playerViewX, 1.0F, 0.0F, 0.0F);
         GL11.glScalef(-scale, -scale, scale);
@@ -256,5 +270,35 @@ public class StorageRender
 
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glPopMatrix();
+    }
+
+    /* Where the world renderer draws from: RenderManager's static renderPos before 1.8; on 1.8 that is private, and
+       the viewer position, set from the same interpolated view entity each frame, stands in for it. */
+
+    private static double renderPosX()
+    {
+//#if MC < 1.8
+        return RenderManager.renderPosX;
+//#else
+        return KirCompat.renderManager().viewerPosX;
+//#endif
+    }
+
+    private static double renderPosY()
+    {
+//#if MC < 1.8
+        return RenderManager.renderPosY;
+//#else
+        return KirCompat.renderManager().viewerPosY;
+//#endif
+    }
+
+    private static double renderPosZ()
+    {
+//#if MC < 1.8
+        return RenderManager.renderPosZ;
+//#else
+        return KirCompat.renderManager().viewerPosZ;
+//#endif
     }
 }

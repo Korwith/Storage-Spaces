@@ -59,7 +59,7 @@ public class StorageSelection
 
         cancel(mc);
         active = true;
-        dim = mc.thePlayer.dimension;
+        dim = StorageSpacesMod.playerDim(mc);
         editing = edit != null ? edit.id : -1;
         corners[0] = null;
         corners[1] = null;
@@ -468,8 +468,23 @@ public class StorageSelection
 
     private static int[] target(Minecraft mc)
     {
-        MovingObjectPosition m = mc.objectMouseOver;
-        return m != null && KirCompat.isBlockHit(m) ? new int[] {m.blockX, m.blockY, m.blockZ} : null;
+        return hitBlock(mc.objectMouseOver);
+    }
+
+    /** The block a hit is on ({x, y, z}), or null for no hit or one on an entity. */
+    static int[] hitBlock(MovingObjectPosition m)
+    {
+        if (m == null || !KirCompat.isBlockHit(m))
+        {
+            return null;
+        }
+
+//#if MC < 1.8
+        return new int[] {m.blockX, m.blockY, m.blockZ};
+//#else
+        BlockPos p = m.getBlockPos();
+        return new int[] {p.getX(), p.getY(), p.getZ()};
+//#endif
     }
 
     /** Every frame: keys, losing the controller, the containers count. */
@@ -481,7 +496,7 @@ public class StorageSelection
         }
 
         // A new world or a respawn into another dimension replaced the controller: selection is over.
-        if (!StorageSelectController.isActive(mc) || mc.thePlayer == null || mc.thePlayer.dimension != dim)
+        if (!StorageSelectController.isActive(mc) || mc.thePlayer == null || StorageSpacesMod.playerDim(mc) != dim)
         {
             cancel(mc);
             return;
@@ -515,11 +530,11 @@ public class StorageSelection
 
             if (clicked)
             {
-                MovingObjectPosition m = mc.objectMouseOver;
+                int[] hit = hitBlock(mc.objectMouseOver);
 
-                if (m != null && KirCompat.isBlockHit(m))
+                if (hit != null)
                 {
-                    setCorner(b, m.blockX, m.blockY, m.blockZ);
+                    setCorner(b, hit[0], hit[1], hit[2]);
                 }
                 else
                 {

@@ -301,11 +301,18 @@ public class StorageData
      */
     public static int itemKey(ItemStack s)
     {
-        int damage = s.getItemDamage();
         int id = KirCompat.itemId(s);
         Item item = KirCompat.item(id);
+//#if MC < b1.0
+        // Alpha's items have no subtypes (no dyes, wool colours or log kinds): damage is only ever wear.
+        int damage = s.itemDamage;
+
+        if (item != null && KirCompat.isDamageable(item))
+//#else
+        int damage = s.getItemDamage();
 
         if (item != null && KirCompat.isDamageable(item) && !item.getHasSubtypes())
+//#endif
         {
             damage = 0;
         }

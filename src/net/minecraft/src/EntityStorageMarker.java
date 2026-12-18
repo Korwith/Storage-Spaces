@@ -11,8 +11,12 @@ public class EntityStorageMarker extends Entity
     public EntityStorageMarker(World world)
     {
         super(world);
+//#if MC >= b1.0
         this.ignoreFrustumCheck = true;
+//#endif
+//#if MC >= a1.2
         this.noClip = true;
+//#endif
         this.setSize(0.1F, 0.1F);
     }
 
@@ -32,6 +36,12 @@ public class EntityStorageMarker extends Entity
             this.lastTickPosX = this.prevPosX = this.posX;
             this.lastTickPosY = this.prevPosY = this.posY;
             this.lastTickPosZ = this.prevPosZ = this.posZ;
+//#if MC < b1.0
+            // Alpha draws an entity only when its box is in view (no ignoreFrustumCheck before Beta): a box around
+            // everything in sight keeps the marker drawn wherever the player looks. It never collides, is pushed or
+            // targeted (canBeCollidedWith, canBePushed), so the size changes nothing else.
+            this.boundingBox.setBounds(this.posX - 512.0D, this.posY - 512.0D, this.posZ - 512.0D, this.posX + 512.0D, this.posY + 512.0D, this.posZ + 512.0D);
+//#endif
         }
 
         // Entities update after runTick's input, before the frame is drawn: the place to undo the wheel.

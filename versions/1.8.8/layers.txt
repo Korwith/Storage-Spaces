@@ -1,0 +1,4 @@
+# Shared folders laid over src/ before this version's own (see ci/layout.py).
+# What 1.8.8 and 1.8.9 share: blocks as BlockPos in the selection controller, ITickable for the server tick, and
+# KeyBinding's press count named pressTime.
+layers/1.8

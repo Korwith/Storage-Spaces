@@ -1,0 +1,8 @@
+# Classes Storage Spaces names as later versions do, renamed for this version (see ci/layout.py), after Kirmod's
+# versions/<version>/renames.txt (which renames Beta 1.7.3's member names to Alpha's).
+# Kirmod has no pie charts on Alpha (they are for its statistics screen): layers/alpha has Storage Spaces' own copy.
+KirPieChart StoragePieChart
+# Attacking an entity is PlayerController.func_6472_b here (Beta 1.7.3's attackEntity, the same searge number), which
+# Kirmod's searge renames leave alone because Alpha's mobs have an attackEntity too. Storage Spaces only names the
+# controller's (the stand-ins in StorageControllers, which must not attack while selecting).
+attackEntity func_6472_b

@@ -1,0 +1,10 @@
+# Classes Storage Spaces names as later versions do, renamed for this version (see ci/layout.py), after Kirmod's
+# versions/<version>/renames.txt (which renames Beta 1.7.3's member names to Alpha's).
+# Kirmod has no pie charts on Alpha (they are for its statistics screen): layers/alpha has Storage Spaces' own copy.
+KirPieChart StoragePieChart
+# Members RevEng names otherwise or leaves unnamed (after Kirmod's renames and its names.txt, which gives the game
+# Alpha 1.2.6's names where it can): the entity's previous position, and an item stack's damage.
+prevPosX field_614_ah
+prevPosY field_613_ai
+prevPosZ field_612_aj
+itemDamage itemDmg

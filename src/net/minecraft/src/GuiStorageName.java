@@ -35,7 +35,7 @@ public class GuiStorageName extends GuiScreen
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         String old = name != null ? name.getText() : StorageData.uniqueName("Storage");
-        name = new GuiTextField(mc.fontRenderer, px + 10, py + 30, pw - 20, 16);
+        name = StorageUI.textField(mc.fontRenderer, px + 10, py + 30, pw - 20, 16);
         KirCompat.setMaxLength(name, 40);
         name.setText(old);
         name.setFocused(true);
@@ -165,7 +165,18 @@ public class GuiStorageName extends GuiScreen
 
     protected void mouseClicked(int mx, int my, int button)
     {
+//#if MC < 1.8
         super.mouseClicked(mx, my, button);
+//#else
+        try
+        {
+            super.mouseClicked(mx, my, button);
+        }
+        catch (java.io.IOException e)
+        {
+            // GuiScreen's own handling only fails on a broken connection or clipboard; nothing to do here.
+        }
+//#endif
         name.mouseClicked(mx, my, button);
     }
 

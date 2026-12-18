@@ -4,8 +4,9 @@ import net.minecraft.client.Minecraft;
 
 /**
  * The stand-in controllers of selection mode (StorageSelectController) before 1.3: one subclass of each vanilla
- * controller. Minecraft Beta 1.7.3 copy: its MCP names breaking and placing sendBlockRemoving, sendBlockRemoved
- * and sendPlaceBlock (as 1.0), and there is no creative mode (no PlayerControllerCreative).
+ * controller. Copy for the versions before 1.0 (layers/pre-1.0): their MCP names breaking and placing
+ * sendBlockRemoving, sendBlockRemoved and sendPlaceBlock (as 1.0), and there is no creative mode before 1.0 (no
+ * PlayerControllerCreative).
  */
 final class StorageControllers
 {

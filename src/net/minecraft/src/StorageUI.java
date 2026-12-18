@@ -84,7 +84,11 @@ public class StorageUI
         return KirTheme.text(s);
     }
 
+//#if MC < 1.8
     private static final RenderItem itemRenderer = new RenderItem();
+//#else
+    private static final RenderItem itemRenderer = KirCompat.itemRenderer();
+//#endif
     private static final Gui gui = new Gui();
 
     /** The inventory's panel: black rim with cut corners, white light top-left, grey shade bottom-right. */
@@ -162,6 +166,16 @@ public class StorageUI
         GL11.glScalef(scale, scale, 1.0F);
         font.drawStringWithShadow(s, 0, 0, color);
         GL11.glPopMatrix();
+    }
+
+    /** A text field (1.8's constructor takes an id first). */
+    public static GuiTextField textField(FontRenderer font, int x, int y, int width, int height)
+    {
+//#if MC < 1.8
+        return new GuiTextField(font, x, y, width, height);
+//#else
+        return new GuiTextField(0, font, x, y, width, height);
+//#endif
     }
 
     public static boolean inside(int mx, int my, int x, int y, int w, int h)

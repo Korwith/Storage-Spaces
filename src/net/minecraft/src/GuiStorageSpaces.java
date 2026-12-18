@@ -104,7 +104,7 @@ public class GuiStorageSpaces extends GuiScreen
         cw = pw - 16;
         ch = ph - 48 - 16;
         String old = search != null ? search.getText() : "";
-        search = new GuiTextField(mc.fontRenderer, px + 8, py + 32, 110, 12);
+        search = StorageUI.textField(mc.fontRenderer, px + 8, py + 32, 110, 12);
         KirCompat.setMaxLength(search, 32);
         search.setText(old);
         int tabsPerPage = tabsPerPage();
@@ -568,7 +568,7 @@ public class GuiStorageSpaces extends GuiScreen
             return;
         }
 
-        rename = new GuiTextField(mc.fontRenderer, px + 36, py + 18, Math.min(140, pw - 230), 12);
+        rename = StorageUI.textField(mc.fontRenderer, px + 36, py + 18, Math.min(140, pw - 230), 12);
         KirCompat.setMaxLength(rename, 40);
         rename.setText(s.name);
         int bw = (cw - 8) / 3;
@@ -1222,6 +1222,14 @@ public class GuiStorageSpaces extends GuiScreen
         }
     }
 
+//#if MC >= 1.8
+    /** 1.8 calls a release mouseReleased (mouseMovedOrUp before, which also hears moves, as button -1). */
+    protected void mouseReleased(int mx, int my, int button)
+    {
+        this.mouseMovedOrUp(mx, my, button);
+    }
+
+//#endif
     protected void mouseMovedOrUp(int mx, int my, int button)
     {
         if (button == 0)
@@ -1238,7 +1246,18 @@ public class GuiStorageSpaces extends GuiScreen
 
     public void handleMouseInput()
     {
+//#if MC < 1.8
         super.handleMouseInput();
+//#else
+        try
+        {
+            super.handleMouseInput();
+        }
+        catch (java.io.IOException e)
+        {
+            // GuiScreen's own handling only fails on a broken connection or clipboard; nothing to do here.
+        }
+//#endif
         int wheel = Mouse.getEventDWheel();
 
         if (wheel == 0)
@@ -1348,7 +1367,18 @@ public class GuiStorageSpaces extends GuiScreen
             return;
         }
 
+//#if MC < 1.8
         super.keyTyped(c, key);
+//#else
+        try
+        {
+            super.keyTyped(c, key);
+        }
+        catch (java.io.IOException e)
+        {
+            // GuiScreen's own handling only fails on a broken connection or clipboard; nothing to do here.
+        }
+//#endif
     }
 
     public void updateScreen()

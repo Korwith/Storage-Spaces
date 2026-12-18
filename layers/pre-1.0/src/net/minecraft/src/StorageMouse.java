@@ -3,8 +3,9 @@ package net.minecraft.src;
 import net.minecraft.client.Minecraft;
 
 /**
- * Selection mode's clicks (StorageSelection), Minecraft Beta 1.7.3 copy: it has no Attack or Use Item binds, the
- * left and right mouse buttons always reach the controller, so nothing has to be hooked.
+ * Selection mode's clicks (StorageSelection), copy for the versions before 1.0 (layers/pre-1.0): Beta 1.6.6, Beta
+ * 1.7.3 and Alpha have no Attack or Use Item binds, the left and right mouse buttons always reach the controller, so
+ * nothing has to be hooked.
  */
 final class StorageMouse
 {

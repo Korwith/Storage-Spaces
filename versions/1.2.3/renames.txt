@@ -1,0 +1,4 @@
+# Vanilla members Storage Spaces names as later versions do, renamed for this version (see ci/layout.py), after
+# Kirmod's versions/1.2.3/renames.txt. MCP 6.0 names fewer members than 6.2 (1.2.5), or spells them otherwise.
+ignoreFrustumCheck ignoreFrustrumCheck
+getBlockStorageArray func_48495_i

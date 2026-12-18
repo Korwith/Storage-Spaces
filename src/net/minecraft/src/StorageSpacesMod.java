@@ -89,6 +89,26 @@ final class StorageSpacesMod
         return entity == marker;
     }
 
+    /** The dimension the player is in (Alpha 1.1.2 has one world: 0). */
+    static int playerDim(Minecraft mc)
+    {
+//#if MC < a1.2
+        return 0;
+//#else
+        return mc.thePlayer.dimension;
+//#endif
+    }
+
+    /** A world's dimension (Alpha 1.1.2 has one world: 0). */
+    static int worldDim(World world)
+    {
+//#if MC < a1.2
+        return 0;
+//#else
+        return KirCompat.dimension(KirCompat.provider(world));
+//#endif
+    }
+
     static void keyboardEvent(KeyBinding key)
     {
         Minecraft mc = ModLoader.getMinecraftInstance();
@@ -290,7 +310,11 @@ final class StorageSpacesMod
         }
 
         // WorldClient queues an entity spawned in a missing chunk, so wait until the player's chunk is there.
+//#if MC < 1.8
         if (marker == null && mc.theWorld.blockExists(MathHelper.floor_double(mc.thePlayer.posX), 64, MathHelper.floor_double(mc.thePlayer.posZ)))
+//#else
+        if (marker == null && mc.theWorld.isBlockLoaded(new BlockPos(MathHelper.floor_double(mc.thePlayer.posX), 64, MathHelper.floor_double(mc.thePlayer.posZ))))
+//#endif
         {
             marker = new EntityStorageMarker(mc.theWorld);
             marker.setPosition(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
@@ -305,7 +329,7 @@ final class StorageSpacesMod
      */
     private static void checkPresence(Minecraft mc)
     {
-        int dim = mc.thePlayer.dimension;
+        int dim = playerDim(mc);
         boolean serverSide = StorageScanner.serverSide(mc);
         Set present = new HashSet();
         Set checkedChunks = new HashSet();
@@ -441,11 +465,11 @@ final class StorageSpacesMod
         if (mc.currentScreen == null)
         {
             boundScreen = null;
-            MovingObjectPosition m = mc.objectMouseOver;
+            int[] hit = StorageSelection.hitBlock(mc.objectMouseOver);
 
-            if (m != null && KirCompat.isBlockHit(m) && KirCompat.tileEntityAt(mc.theWorld, m.blockX, m.blockY, m.blockZ) instanceof IInventory)
+            if (hit != null && KirCompat.tileEntityAt(mc.theWorld, hit[0], hit[1], hit[2]) instanceof IInventory)
             {
-                lastTarget = new int[] {m.blockX, m.blockY, m.blockZ};
+                lastTarget = hit;
                 lastTargetTime = now;
             }
 
@@ -468,12 +492,17 @@ final class StorageSpacesMod
             return;
         }
 
-        Container c = KirCompat.containerOf((GuiContainer)mc.currentScreen);
+//#if MC < b1.0
+        // Alpha's container screens hold their slots themselves: there is no Container.
+        List slots = ((GuiContainer)mc.currentScreen).inventorySlots;
+//#else
+        List slots = KirCompat.slots(KirCompat.containerOf((GuiContainer)mc.currentScreen));
+//#endif
         List stacks = new ArrayList();
 
-        for (int i = 0; i < KirCompat.slots(c).size(); i++)
+        for (int i = 0; i < slots.size(); i++)
         {
-            Slot slot = (Slot)KirCompat.slots(c).get(i);
+            Slot slot = (Slot)slots.get(i);
 
             if (KirCompat.slotInventory(slot) != mc.thePlayer.inventory)
             {
@@ -487,7 +516,7 @@ final class StorageSpacesMod
             return;
         }
 
-        int dim = mc.thePlayer.dimension;
+        int dim = playerDim(mc);
         int x = boundPos[0];
         int y = boundPos[1];
         int z = boundPos[2];
@@ -546,7 +575,12 @@ final class StorageSpacesMod
         boolean selection = StorageSelection.active && StorageData.selectHud && mc.currentScreen == null;
         boolean locate = locateKey != -1 && StorageData.locateHud && mc.currentScreen == null && locateFound != null;
 
+//#if MC < b1.0
+        // Alpha can't hide the HUD (F1 came with Beta).
+        if (!selection && !locate)
+//#else
         if (mc.gameSettings.hideGUI || !selection && !locate)
+//#endif
         {
             return;
         }
@@ -587,7 +621,7 @@ final class StorageSpacesMod
         {
             StorageData.Record r = (StorageData.Record)locateFound.get(i);
 
-            if (r.dim != mc.thePlayer.dimension)
+            if (r.dim != playerDim(mc))
             {
                 continue;
             }
@@ -612,7 +646,11 @@ final class StorageSpacesMod
         {
             double dx = near.x + 0.5D - mc.thePlayer.posX;
             double dz = near.z + 0.5D - mc.thePlayer.posZ;
+//#if MC < 1.8
             int dy = near.y - MathHelper.floor_double(mc.thePlayer.boundingBox.minY);
+//#else
+            int dy = near.y - MathHelper.floor_double(KirCompat.boundingBox(mc.thePlayer).minY);
+//#endif
             String where = (int)Math.sqrt(best) + " m " + direction(mc.thePlayer.rotationYaw, dx, dz) + (dy != 0 ? ", " + Math.abs(dy) + (dy > 0 ? " up" : " down") : "");
 
             if (locateRecord != null)
