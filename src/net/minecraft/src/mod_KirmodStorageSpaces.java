@@ -6,8 +6,8 @@ import net.minecraft.client.Minecraft;
 /**
  * The Storage Spaces plugin: Storage Spaces as a Kirmod plugin (see KirPlugin). All of Storage Spaces' code is
  * in this zip (StorageSpacesMod, StorageData, GuiStorageSpaces...), so it needs only Kirmod: 1.40 or later, built
- * for the same Minecraft version (Beta 1.7.3, 1.0, 1.1, 1.2.5, 1.3.2, 1.4.7, 1.5.2, 1.6.4 or 1.7.10; each has its
- * own zip of this plugin, see ci/layout.py).
+ * for the same Minecraft version (Alpha 1.1.2_01, Alpha 1.2.6, Beta 1.6.6, Beta 1.7.3, 1.0, 1.1, 1.2.3, 1.2.5,
+ * 1.3.2, 1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.8.8 or 1.8.9; each has its own zip of this plugin, see ci/layout.py).
  *
  * Storage Spaces names areas of the world that hold chests and adds up what is in them. I opens its own
  * screen, O starts selecting an area. That screen is kept as it was. Kirmod's settings screen gets a

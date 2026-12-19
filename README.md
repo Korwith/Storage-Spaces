@@ -1,7 +1,6 @@
 # Storage Spaces
-A plugin for the vanilla enhancement mod (Kirmod) for Minecraft Alpha 1.1.2_01, Alpha 1.2.6, Beta 1.7.3, 1.0, 1.1, 1.2.3,
-1.2.5, 1.3.2, 1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.8.8 and 1.8.9 (Beta 1.6.6 is ready, waiting on Kirmod's port): name areas
-of the world that hold chests and see what is in them, added up per area and over all of them.
+A plugin for the vanilla enhancement mod (Kirmod) for Minecraft Alpha 1.1.2_01, Alpha 1.2.6, Beta 1.6.6, Beta 1.7.3, 1.0,
+1.1, 1.2.3, 1.2.5, 1.3.2, 1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.8.8 and 1.8.9: name areas of the world that hold chests and see what is in them, added up per area and over all of them.
 
 [![Download](https://img.shields.io/badge/Download-latest%20builds-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Korwith/Storage-Spaces/tree/downloads)
 [![Releases](https://img.shields.io/badge/Releases-tagged-1f6feb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Korwith/Storage-Spaces/releases)
@@ -48,7 +47,7 @@ The same scheme as Kirmod's and Kirmod Extras':
 | `versions/<minecraft>/src/` | That version's own files: `StorageCompat`, and its copies of the classes that differ too much to share (1.3.2: `StorageTickable`; 1.7.10: `StorageSelectController`, `StorageMouse`; 1.0: `StorageControllers`). |
 | `versions/<minecraft>/remove.txt` | Before 1.3: `StorageTickable`, which only the integrated server runs. |
 | `versions/<minecraft>/renames.txt` | Vanilla names Storage Spaces uses that this version calls otherwise, after Kirmod's own renames for it (1.2.3: MCP 6.0's `ignoreFrustrumCheck`; Alpha: `KirPieChart` is `StoragePieChart`, and a few members Kirmod's searge renames leave alone). |
-| `versions/<minecraft>/disabled.txt` | A version left out of CI (`ci/layout.py --list`), with why: Beta 1.6.6, until Kirmod has it. |
+| `versions/<minecraft>/disabled.txt` | A version left out of CI (`ci/layout.py --list`), with why (none at the moment; Beta 1.6.6 had one until Kirmod's port). |
 | `versions/<minecraft>/omnimcp.json` | Overrides for that version's build (usually none; Alpha 1.1.2_01: its file name). |
 | `omnimcp.json` | The mod's name, version and file name. The MCP pack, ModLoader, patches and `exclude` come from Kirmod's `versions/<minecraft>/omnimcp.json`. |
 
@@ -103,8 +102,10 @@ Everything works on every version. What differs:
   world (no Nether), every server is `mp_unknown` (it doesn't remember the address joined), and its player controller
   has no hooks for attacking, using an entity or using an item in the air: while selecting there, those still happen
   (corners, which are block clicks, are picked as everywhere).
-- **Beta 1.6.6** is the Beta 1.7.3 build (its MCP 4.1 names everything Storage Spaces uses as MCP 4.3 does), left
-  out of CI until Kirmod has a `versions/b1.6.6`.
+- **Beta 1.6.6** is the Beta 1.7.3 build as it is: its MCP 4.1 names every vanilla class and member Storage Spaces
+  uses as MCP 4.3 does (Kirmod's `members b1.7.3` renames cover the few Kirmod itself needs), and what differs is
+  behind Kirmod's `KirCompat` and `KirBaseMod` (no tile-entity removed flag before pistons, so `KirCompat.isInvalid`
+  looks the world up; ModLoader's tick hooks return nothing and stay on).
 - **1.3.2 to 1.8.9** read loaded chunks on the integrated server's thread, as one of its tickables.
 - **1.8.8 and 1.8.9** save items by name (`minecraft:torch`) in region files, and draw through Kirmod's `KirGL` and
   `KirTess`, which keep 1.7's calls on 1.8's GlStateManager and WorldRenderer.
