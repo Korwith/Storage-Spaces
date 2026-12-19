@@ -96,6 +96,32 @@ jobs:
           git commit -qm "Downloads for ${GITHUB_SHA::7}"
           git push --force origin downloads
 
+  # The newest build of main, as the files of the `experimental` pre-release (ci/experimental.py), which Kirmod
+  # Updater's Experimental channel reads: the artifacts above need a GitHub sign-in to download, release files don't.
+  experimental:
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result != 'cancelled'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: experimental
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # v8 with skip-decompress: v7 unzips each mod zip (they are uploaded with archive: false) into dist/.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mod_KirmodStorageSpaces-*
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+
+      - name: Publish the experimental pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/experimental.py --dist dist --name "Storage Spaces"
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [versions, build]
