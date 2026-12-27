@@ -15,6 +15,7 @@ final class KirStorageSettings
     static final String LOCATE = KirStorageNames.LOCATE;
     static final String SELECTION = KirStorageNames.SELECTION;
     static final String LOOK = KirStorageNames.LOOK;
+    static final String FARMS = KirStorageNames.FARMS;
 
     static KirStorageMenuKey menuKey;
 
@@ -225,6 +226,32 @@ final class KirStorageSettings
         {
             int get() { return StorageData.chartMeasure; }
             void set(int v) { StorageData.chartMeasure = v; }
+        });
+
+        // ---------------------------------------------------------------- Farms
+        mod_Kirmod.registerModule(plugin, new KirStorageModule.Toggle("storageSpacesFarms", "Farms", true, FARMS,
+            "The farm section of Storage Spaces' screen: name farms and see what is planted in them and how far it has grown.",
+            KirModule.describeValue("Off", "farms aren't scanned or shown anywhere, but are kept."))
+        {
+            boolean get() { return StorageData.farms; }
+            void set(boolean v) { StorageSpacesMod.setFarms(v); }
+        });
+        mod_Kirmod.registerModule(plugin, new KirStorageModule.Action("storageSpacesOpenFarms", "Open Farms", FARMS, true,
+            "Opens Storage Spaces' screen at its farms (the Farms button at its bottom right).")
+        {
+            protected String getLabel()
+            {
+                int n = StorageFarms.farms.size();
+                return !StorageData.farms ? "Off" : (n == 1 ? "1 farm" : n + " farms");
+            }
+
+            protected void run(Minecraft mc)
+            {
+                if (StorageData.farms)
+                {
+                    menuKey.openOwnScreen(mc, new GuiStorageSpaces(GuiStorageSpaces.TAB_TOTAL, true));
+                }
+            }
         });
     }
 

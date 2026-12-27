@@ -27,12 +27,15 @@ public class StorageSelection
 {
     public static boolean active;
     public static int[][] corners = new int[2][];
-    /** The space being reselected, or -1 for a new one. */
+    /** The space (or farm) being reselected, or -1 for a new one. */
     public static int editing = -1;
+    /** Whether a farm is being selected rather than a storage space. */
+    public static boolean farm;
     public static int dim;
     private static boolean enterDown;
     private static boolean backDown;
-    private static int containersInside;
+    /** Containers in the box, or for a farm its plots (-1: the box is too big to count them all the time). */
+    private static int inside;
     private static int frame;
     private static String warning;
     private static int warningColor;
@@ -50,7 +53,20 @@ public class StorageSelection
     /** The hotbar slot as it was before this tick's input, to undo the wheel's change (-1: unknown). */
     private static int lastSlot = -1;
 
+    /** The space or farm being reselected, or null for a new one. */
+    static StorageData.Space edited()
+    {
+        return farm ? StorageFarms.get(editing) : StorageData.getSpace(editing);
+    }
+
+    /** Starts selecting a storage space's area (edit: one to select again, or null for a new one). */
     public static void start(Minecraft mc, StorageData.Space edit)
+    {
+        start(mc, edit, false);
+    }
+
+    /** The same, or for a farm. */
+    static void start(Minecraft mc, StorageData.Space edit, boolean forFarm)
     {
         if (mc.thePlayer == null || mc.playerController == null)
         {
@@ -59,6 +75,8 @@ public class StorageSelection
 
         cancel(mc);
         active = true;
+        farm = forFarm;
+        inside = 0;
         dim = StorageSpacesMod.playerDim(mc);
         editing = edit != null ? edit.id : -1;
         corners[0] = null;
@@ -550,7 +568,17 @@ public class StorageSelection
         if (++frame % 10 == 0)
         {
             int[] b = box(mc);
-            containersInside = b != null ? countContainers(mc.theWorld, b) : 0;
+            inside = 0;
+
+            if (b != null && farm)
+            {
+                int[] s = StorageFarmScanner.survey(mc.theWorld, b, 40000L);
+                inside = s != null ? s[1] : -1;
+            }
+            else if (b != null)
+            {
+                inside = countContainers(mc.theWorld, b);
+            }
         }
     }
 
@@ -576,7 +604,7 @@ public class StorageSelection
             return;
         }
 
-        StorageData.Space edit = StorageData.getSpace(editing);
+        StorageData.Space edit = edited();
         int d = dim;
         cancel(mc);
 
@@ -584,13 +612,22 @@ public class StorageSelection
         {
             edit.dim = d;
             edit.setBounds(b[0], b[1], b[2], b[3], b[4], b[5]);
-            StorageData.changed();
-            StorageSpacesMod.spacesChanged();
-            mc.displayGuiScreen(new GuiStorageSpaces(edit.id));
+
+            if (farm)
+            {
+                StorageFarms.moved((StorageFarms.Farm)edit);
+            }
+            else
+            {
+                StorageData.changed();
+                StorageSpacesMod.spacesChanged();
+            }
+
+            mc.displayGuiScreen(new GuiStorageSpaces(edit.id, farm));
         }
         else
         {
-            mc.displayGuiScreen(new GuiStorageName(d, b));
+            mc.displayGuiScreen(new GuiStorageName(d, b, farm));
         }
     }
 
@@ -637,13 +674,13 @@ public class StorageSelection
         }
 
         FontRenderer f = mc.fontRenderer;
-        StorageData.Space edit = StorageData.getSpace(editing);
-        String title = edit != null ? "Reselecting \u00a7e" + edit.name : "\u00a7eNew Storage Space";
+        StorageData.Space edit = edited();
+        String title = edit != null ? "Reselecting \u00a7e" + edit.name : (farm ? "\u00a7eNew Farm" : "\u00a7eNew Storage Space");
         String c1 = corners[0] != null ? corners[0][0] + ", " + corners[0][1] + ", " + corners[0][2] : "\u00a77" + clickName(mc, 0) + " a block";
         String c2 = corners[1] != null ? corners[1][0] + ", " + corners[1][1] + ", " + corners[1][2] : "\u00a77" + clickName(mc, 1) + " a block";
         String line2 = "\u00a7bCorner 1\u00a7r " + c1 + "    \u00a7dCorner 2\u00a7r " + c2;
         int[] b = box(mc);
-        String line3 = b != null ? (b[3] - b[0] + 1) + " x " + (b[4] - b[1] + 1) + " x " + (b[5] - b[2] + 1) + "  \u00a77|\u00a7r  " + containersInside + " container" + (containersInside == 1 ? "" : "s") + " inside" : "Reach " + StorageData.reach + " blocks";
+        String line3 = b != null ? (b[3] - b[0] + 1) + " x " + (b[4] - b[1] + 1) + " x " + (b[5] - b[2] + 1) + (inside < 0 ? "" : "  \u00a77|\u00a7r  " + inside + (farm ? " plot" : " container") + (inside == 1 ? "" : "s") + " inside") : "Reach " + StorageData.reach + " blocks";
         String[] adjust = nudgeHelp(mc);
         String line5 = "\u00a77Enter\u00a7r save   \u00a77Backspace\u00a7r clear   \u00a77" + Keyboard.getKeyName(KirCompat.keyCode(StorageSpacesMod.KEY_SELECT)) + "\u00a7r cancel";
         String[] lines = new String[4 + adjust.length];

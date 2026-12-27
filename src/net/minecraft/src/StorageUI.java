@@ -122,12 +122,24 @@ public class StorageUI
     }
 
     /**
+     * Binds a gui texture. 1.5 remembers which texture it bound last and skips binding it again, but Kirmod's
+     * bindTexture (up to 1.41 at least) binds behind its back: the next text would be drawn with this texture.
+     */
+    private static void bind(Minecraft mc, String path)
+    {
+        KirCompat.bindTexture(mc, path);
+//#if MC == 1.5.2
+        mc.renderEngine.resetBoundTexture();
+//#endif
+    }
+
+    /**
      * A vanilla button from gui.png at any size: the texture's four corners are stitched together.
      * state 0 is disabled, 1 normal, 2 hovered (vanilla's getHoverState).
      */
     public static void button(Minecraft mc, int x, int y, int w, int h, int state)
     {
-        KirCompat.bindTexture(mc, "/gui/gui.png");
+        bind(mc, "/gui/gui.png");
         KirTheme.textureColor();
         int v = 46 + state * 20;
         int lw = w / 2;
@@ -195,6 +207,8 @@ public class StorageUI
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         KirCompat.enableGuiItemLighting();
+        // Alpha's items take on the color of whatever was drawn last.
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
         try
         {
@@ -237,7 +251,7 @@ public class StorageUI
             return;
         }
 
-        KirCompat.bindTexture(mc, "/gui/allitems.png");
+        bind(mc, "/gui/allitems.png");
         KirTheme.textureColor();
         GL11.glDisable(GL11.GL_LIGHTING);
         gui.drawTexturedModalRect(x, panelTop - 28, column * 28, selected ? 32 : 0, 28, 32);
@@ -279,7 +293,7 @@ public class StorageUI
             return;
         }
 
-        KirCompat.bindTexture(mc, "/gui/allitems.png");
+        bind(mc, "/gui/allitems.png");
         KirTheme.textureColor();
         gui.drawTexturedModalRect(x, y, enabled ? 232 : 244, 0, 12, 15);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -302,16 +316,54 @@ public class StorageUI
     /** A sunken bar filled to a fraction, green to red as it fills. */
     public static void bar(int x, int y, int w, int h, float fraction)
     {
+        bar(x, y, w, h, fraction, fraction < 0.6F ? 0xFF3FB34F : (fraction < 0.85F ? 0xFFD9A426 : 0xFFD94040));
+    }
+
+    /** A sunken bar filled to a fraction, in one color. */
+    public static void bar(int x, int y, int w, int h, float fraction, int color)
+    {
         slot(x, y, x + w, y + h, SLOT_DARK);
         fraction = Math.max(0.0F, Math.min(1.0F, fraction));
         int fill = (int)((w - 2) * fraction);
 
         if (fill > 0)
         {
-            int color = fraction < 0.6F ? 0xFF3FB34F : (fraction < 0.85F ? 0xFFD9A426 : 0xFFD94040);
             KirCompat.drawRect(x + 1, y + 1, x + 1 + fill, y + h - 1, KirTheme.surface(color));
             KirCompat.drawRect(x + 1, y + 1, x + 1 + fill, y + 2, 0x40FFFFFF);
         }
+    }
+
+    /** How far something has grown, as a color: brown sprouts through green to ripe gold. */
+    public static int growthColor(float f)
+    {
+        if (f >= 1.0F)
+        {
+            return 0xFFE0B030;
+        }
+
+        f = Math.max(0.0F, f);
+        return 0xFF000000 | (int)(138 - 82 * f) << 16 | (int)(94 + 80 * f) << 8 | (int)(46 + 20 * f);
+    }
+
+    /** A percentage that only says 0% and 100% when it is exactly that. */
+    public static String percent(float f)
+    {
+        int p = Math.round(f * 100.0F);
+        return (f > 0.0F && f < 1.0F ? Math.max(1, Math.min(99, p)) : p) + "%";
+    }
+
+    /** A bar with its label ("Growth 63%", cut to the percentage when it doesn't fit) on it. */
+    public static void labeledBar(FontRenderer font, int x, int y, int w, int h, float fraction, int color, String label)
+    {
+        bar(x, y, w, h, fraction, color);
+        String s = label + " " + percent(fraction);
+
+        if (label.length() == 0 || font.getStringWidth(s) > w - 4)
+        {
+            s = percent(fraction);
+        }
+
+        font.drawStringWithShadow(s, x + (w - font.getStringWidth(s)) / 2, y + (h - 8) / 2, 0xFFFFFF);
     }
 
     /**

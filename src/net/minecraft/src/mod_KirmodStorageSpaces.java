@@ -16,6 +16,8 @@ import net.minecraft.client.Minecraft;
  * with the own Settings tab (KirStorageModule). Settings stay in config/StorageSpaces.cfg and the spaces in
  * config/StorageSpaces/, so the standalone mod's carry over. The keys are listed in Kirmod's Hotkeys panel.
  *
+ * Farms (StorageFarms) are a section of the same screen, for planted crops and their growth; they can be turned off.
+ *
  * The standalone mod_StorageSpaces zip must not be installed next to this one (its classes have the same
  * names); if it is, this plugin leaves Storage Spaces to it and says so in chat.
  */

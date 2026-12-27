@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
 
 /**
- * Draws Storage Spaces in the world: each space's outline and name, the box being selected, and
+ * Draws Storage Spaces in the world: each space's (and farm's) outline and name, the box being selected, and
  * the containers holding a located item (through walls, pulsing).
  */
 public class StorageRender
@@ -41,16 +41,11 @@ public class StorageRender
 
         if (showSpaces)
         {
-            for (int i = 0; i < StorageData.spaces.size(); i++)
+            outlines(StorageData.spaces, dim);
+
+            if (StorageData.farms)
             {
-                StorageData.Space s = (StorageData.Space)StorageData.spaces.get(i);
-
-                if (s.dim != dim || !s.outline || StorageSelection.active && s.id == StorageSelection.editing)
-                {
-                    continue;
-                }
-
-                box(s.x1, s.y1, s.z1, s.x2 + 1, s.y2 + 1, s.z2 + 1, s.color, 0.85F, 0.0F, 2.0F, StorageData.seeThrough);
+                outlines(StorageFarms.farms, dim);
             }
         }
 
@@ -128,6 +123,17 @@ public class StorageRender
                     label(mc, s.name, StorageData.compact(st.total) + " items", (s.x1 + s.x2 + 1) / 2.0D, s.y2 + 1.6D, (s.z1 + s.z2 + 1) / 2.0D, s.color);
                 }
             }
+
+            for (int i = 0; StorageData.farms && i < StorageFarms.farms.size(); i++)
+            {
+                StorageFarms.Farm f = (StorageFarms.Farm)StorageFarms.farms.get(i);
+
+                if (f.dim == dim && f.outline)
+                {
+                    StorageFarms.Stats st = StorageFarms.stats(f);
+                    label(mc, f.name, st.plants > 0 ? StorageUI.percent(st.growth) + " grown, " + StorageData.compact(st.ready) + " ready" : "nothing planted", (f.x1 + f.x2 + 1) / 2.0D, f.y2 + 1.6D, (f.z1 + f.z2 + 1) / 2.0D, f.color);
+                }
+            }
         }
 
         if (StorageSpacesMod.locateKey != -1 && found != null)
@@ -147,6 +153,22 @@ public class StorageRender
         GL11.glPopMatrix();
         GL11.glDepthMask(true);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** The outlines of spaces or farms in a dimension, but for the one being selected again. */
+    private static void outlines(List areas, int dim)
+    {
+        StorageData.Space edited = StorageSelection.active ? StorageSelection.edited() : null;
+
+        for (int i = 0; i < areas.size(); i++)
+        {
+            StorageData.Space s = (StorageData.Space)areas.get(i);
+
+            if (s.dim == dim && s.outline && s != edited)
+            {
+                box(s.x1, s.y1, s.z1, s.x2 + 1, s.y2 + 1, s.z2 + 1, s.color, 0.85F, 0.0F, 2.0F, StorageData.seeThrough);
+            }
+        }
     }
 
     /** Edges (and faint faces when fill > 0) of a box; see-through draws a dim copy behind walls first. */

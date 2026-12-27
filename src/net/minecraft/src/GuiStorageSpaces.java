@@ -16,11 +16,15 @@ import org.lwjgl.opengl.GL11;
  * Total first, + to select a new space, and Settings at the right end. A space shows its items
  * (added up over every container in it), its containers, a pie chart and its info; Total does the
  * same over all spaces and charts how storage is shared between them.
+ *
+ * The button at the bottom right turns the same screen to the farms (StorageFarms): the tabs are then farms, and
+ * StorageFarmPanel gives the views. Farms can be turned off on the Settings tab, which both sections share.
  */
 public class GuiStorageSpaces extends GuiScreen
 {
     public static final int TAB_TOTAL = -1;
     public static final int TAB_SETTINGS = -2;
+    static final int TAB_NEW = -3;
     private static final int SLOT = 18;
     private static final int TAB_W = 29;
     private static final int ROW_H = 20;
@@ -32,34 +36,37 @@ public class GuiStorageSpaces extends GuiScreen
     /** The tab open when the screen was last closed. */
     static int lastTab = TAB_TOTAL;
     static long closedAt;
+    /** Whether the screen shows the farms, and the tab that was open in the section not shown. */
+    private static boolean farmSection;
+    private static int otherTab = TAB_TOTAL;
     private static int spaceView;
     private static int totalView;
     private static int chestSort;
 
     private final long openedAt = System.currentTimeMillis();
-    private int tab;
+    int tab;
     private int page;
 
-    private int px;
-    private int py;
-    private int pw;
-    private int ph;
-    private int cx;
-    private int cy;
-    private int cw;
-    private int ch;
-    private int scroll;
+    int px;
+    int py;
+    int pw;
+    int ph;
+    int cx;
+    int cy;
+    int cw;
+    int ch;
+    int scroll;
     private boolean draggingBar;
     private GuiTextField search;
-    private GuiTextField rename;
-    private final List controls = new ArrayList();
+    GuiTextField rename;
+    final List controls = new ArrayList();
     private Control hovered;
     private long hoverStart;
     private Control dragging;
     private String status;
     private long statusTime;
-    private boolean confirmDelete;
-    private Control deleteButton;
+    boolean confirmDelete;
+    Control deleteButton;
 
     /** What the content shows: item keys or records, rebuilt when the stats or filters change. */
     private List shown = new ArrayList();
@@ -81,16 +88,38 @@ public class GuiStorageSpaces extends GuiScreen
     private int legendY;
     private int legendW;
 
+    private final StorageFarmPanel farmPanel = new StorageFarmPanel(this);
+
+    /** Opens a tab of the section shown last. */
     public GuiStorageSpaces(int tab)
     {
         this.tab = tab;
+    }
+
+    /** Opens the tab of a storage space, or of a farm. */
+    GuiStorageSpaces(int tab, boolean farm)
+    {
+        this(tab);
+
+        if (farm != farmSection)
+        {
+            otherTab = lastTab;
+            farmSection = farm;
+        }
     }
 
     public void initGui()
     {
         Keyboard.enableRepeatEvents(true);
 
-        if (tab >= 0 && StorageData.getSpace(tab) == null)
+        if (farmSection && !StorageData.farms)
+        {
+            // Turned off since (from Kirmod's settings, say).
+            farmSection = false;
+            tab = otherTab;
+        }
+
+        if (tab >= 0 && area() == null)
         {
             tab = TAB_TOTAL;
         }
@@ -123,6 +152,7 @@ public class GuiStorageSpaces extends GuiScreen
         Keyboard.enableRepeatEvents(false);
         commitRename();
         StorageData.saveWorld();
+        StorageFarms.save();
         StorageData.saveSettings();
         lastTab = tab;
         closedAt = System.currentTimeMillis();
@@ -134,9 +164,48 @@ public class GuiStorageSpaces extends GuiScreen
         return false;
     }
 
+    /** The storage space of the open tab, or null. */
     private StorageData.Space space()
     {
-        return tab >= 0 ? StorageData.getSpace(tab) : null;
+        return tab >= 0 && !farmSection ? StorageData.getSpace(tab) : null;
+    }
+
+    /** The space or farm of the open tab, or null. */
+    private StorageData.Space area()
+    {
+        return tab >= 0 && farmSection ? StorageFarms.get(tab) : space();
+    }
+
+    /** Whether a farm view is shown (not the Settings tab, which belongs to both sections). */
+    private boolean farmView()
+    {
+        return farmSection && tab != TAB_SETTINGS;
+    }
+
+    /** Shows the farms instead of the storage spaces, or back, at the tab that was open there. */
+    private void switchSection()
+    {
+        commitRename();
+        // Done with: openTab would save its text to the other section's area.
+        rename = null;
+        int t = otherTab;
+        otherTab = tab;
+        farmSection = !farmSection;
+        tab = t;
+
+        if (tab >= 0 && area() == null)
+        {
+            tab = TAB_TOTAL;
+        }
+
+        openTab(tab);
+        showTab();
+    }
+
+    /** Turns the tab strip to the page with the open tab. */
+    void showTab()
+    {
+        page = Math.max(0, tabIndex(tab)) / tabsPerPage();
     }
 
     private int view()
@@ -146,10 +215,11 @@ public class GuiStorageSpaces extends GuiScreen
 
     private String viewName()
     {
-        return tab == TAB_SETTINGS ? "Settings" : (tab == TAB_TOTAL ? TOTAL_VIEWS[totalView] : SPACE_VIEWS[spaceView]);
+        // A farm view's name is its own: none of the storage views' lists and clicks are for it.
+        return tab == TAB_SETTINGS ? "Settings" : (farmSection ? "Farm " + farmPanel.view() : tab == TAB_TOTAL ? TOTAL_VIEWS[totalView] : SPACE_VIEWS[spaceView]);
     }
 
-    private void setStatus(String s)
+    void setStatus(String s)
     {
         status = s;
         statusTime = System.currentTimeMillis();
@@ -157,18 +227,20 @@ public class GuiStorageSpaces extends GuiScreen
 
     // ---------------------------------------------------------------- tabs
 
-    /** Tabs in order: Total, each space, then "+". Ids: -1, space id, -3. */
+    /** Tabs in order: Total, each space (or farm), then "+". Ids: -1, space id, -3. */
     private List tabIds()
     {
         List ids = new ArrayList();
         ids.add(Integer.valueOf(TAB_TOTAL));
 
-        for (int i = 0; i < StorageData.spaces.size(); i++)
+        List areas = farmSection ? StorageFarms.farms : StorageData.spaces;
+
+        for (int i = 0; i < areas.size(); i++)
         {
-            ids.add(Integer.valueOf(((StorageData.Space)StorageData.spaces.get(i)).id));
+            ids.add(Integer.valueOf(((StorageData.Space)areas.get(i)).id));
         }
 
-        ids.add(Integer.valueOf(-3));
+        ids.add(Integer.valueOf(TAB_NEW));
         return ids;
     }
 
@@ -226,12 +298,12 @@ public class GuiStorageSpaces extends GuiScreen
         return Integer.MIN_VALUE;
     }
 
-    private void openTab(int id)
+    void openTab(int id)
     {
-        if (id == -3)
+        if (id == TAB_NEW)
         {
             mc.displayGuiScreen(null);
-            StorageSelection.start(mc, null);
+            StorageSelection.start(mc, null, farmSection);
             return;
         }
 
@@ -249,7 +321,7 @@ public class GuiStorageSpaces extends GuiScreen
         int ix = t[0] + 6;
         int iy = py - 28 + 9 + (selected ? 0 : 1);
 
-        if (t[1] == -3)
+        if (t[1] == TAB_NEW)
         {
             StorageUI.big(mc.fontRenderer, "+", t[0] + 9, py - 21, 2.0F, 0xFFFFFF);
             return;
@@ -260,6 +332,11 @@ public class GuiStorageSpaces extends GuiScreen
 
     private ItemStack tabIcon(int id)
     {
+        if (farmSection && id != TAB_SETTINGS)
+        {
+            return StorageFarmPanel.icon(id);
+        }
+
         if (id == TAB_TOTAL)
         {
             return KirCompat.stack(54, 1, 0);
@@ -278,6 +355,11 @@ public class GuiStorageSpaces extends GuiScreen
 
     private String tabTip(int id)
     {
+        if (farmSection && id != TAB_SETTINGS)
+        {
+            return StorageFarmPanel.tabTip(id);
+        }
+
         if (id == TAB_TOTAL)
         {
             StorageData.Stats st = StorageSpacesMod.cachedStats(null);
@@ -289,7 +371,7 @@ public class GuiStorageSpaces extends GuiScreen
             return "Settings";
         }
 
-        if (id == -3)
+        if (id == TAB_NEW)
         {
             return "New Storage Space\nSelect an area in the world\n(key: " + Keyboard.getKeyName(KirCompat.keyCode(StorageSpacesMod.KEY_SELECT)) + ")";
         }
@@ -484,16 +566,23 @@ public class GuiStorageSpaces extends GuiScreen
     }
 
     /** Lays out the controls of the open tab and view. */
-    private void rebuild()
+    void rebuild()
     {
         controls.clear();
         dragging = null;
         rename = null;
         shownStats = null;
+        buildFooter();
 
         if (tab == TAB_SETTINGS)
         {
             buildSettings();
+            return;
+        }
+
+        if (farmSection)
+        {
+            farmPanel.build();
             return;
         }
 
@@ -537,6 +626,49 @@ public class GuiStorageSpaces extends GuiScreen
         {
             buildInfo();
         }
+    }
+
+    /** The button that switches between storage and farms and, on the Settings tab, the one that turns farms off. */
+    private void buildFooter()
+    {
+        int y = py + ph - 15;
+        int x = px + pw - 6;
+
+        if (StorageData.farms)
+        {
+            x -= 62;
+            controls.add(new Button(x, y, 62, 12, farmSection ? "Storage\nBack to the storage spaces." : "Farms\nWhat is planted in your farms and\nhow far it has grown.")
+            {
+                String label() { return farmSection ? "Storage >" : "Farms >"; }
+                void press(int b) { switchSection(); }
+            });
+        }
+
+        if (tab == TAB_SETTINGS)
+        {
+            controls.add(new Button(x - 62 - (StorageData.farms ? 2 : 0), y, 62, 12, "Farms\nThe farm section: planted crops and\ntheir growth. Off: farms aren't scanned\nor shown, but are kept.")
+            {
+                String label() { return "Farms: " + (StorageData.farms ? "On" : "Off"); }
+                void press(int b)
+                {
+                    StorageSpacesMod.setFarms(!StorageData.farms);
+
+                    if (farmSection)
+                    {
+                        otherTab = TAB_TOTAL;
+                        farmSection = false;
+                    }
+
+                    rebuild();
+                }
+            });
+        }
+    }
+
+    /** Where the footer's text has to end for the buttons after it. */
+    private int footerRight()
+    {
+        return px + pw - 8 - (StorageData.farms ? 64 : 0) - (tab == TAB_SETTINGS ? 64 : 0);
     }
 
     private void buildChartControls()
@@ -805,7 +937,7 @@ public class GuiStorageSpaces extends GuiScreen
 
     private void commitRename()
     {
-        StorageData.Space s = space();
+        StorageData.Space s = area();
 
         if (rename != null && s != null)
         {
@@ -814,7 +946,16 @@ public class GuiStorageSpaces extends GuiScreen
             if (n.length() > 0 && !n.equals(s.name))
             {
                 s.name = n;
-                StorageData.changed();
+
+                if (farmSection)
+                {
+                    StorageFarms.changed();
+                }
+                else
+                {
+                    StorageData.changed();
+                }
+
                 setStatus("Renamed to " + n);
             }
         }
@@ -1030,8 +1171,13 @@ public class GuiStorageSpaces extends GuiScreen
         return viewName().equals("Items") ? (shown.size() + cols() - 1) / cols() : shown.size();
     }
 
-    private int maxScroll()
+    int maxScroll()
     {
+        if (farmView())
+        {
+            return Math.max(0, farmPanel.rows() - farmPanel.visibleRows());
+        }
+
         return Math.max(0, totalRows() - visibleRows());
     }
 
@@ -1040,10 +1186,16 @@ public class GuiStorageSpaces extends GuiScreen
         return cx + cw - 12;
     }
 
-    private boolean scrollable()
+    boolean scrollable()
+    {
+        return farmView() ? farmPanel.rows() > 0 : searchable() || viewName().equals("Spaces");
+    }
+
+    /** Whether the view has the search box. */
+    private boolean searchable()
     {
         String v = viewName();
-        return v.equals("Items") || v.equals("Chests") || v.equals("Spaces");
+        return v.equals("Items") || v.equals("Chests");
     }
 
     /** The item key under the mouse in the Items grid, or -1. */
@@ -1087,7 +1239,7 @@ public class GuiStorageSpaces extends GuiScreen
             }
         }
 
-        if (scrollable() && !viewName().equals("Spaces"))
+        if (searchable())
         {
             search.mouseClicked(mx, my, button);
         }
@@ -1138,6 +1290,12 @@ public class GuiStorageSpaces extends GuiScreen
         if (scrollable() && maxScroll() > 0 && StorageUI.inside(mx, my, barX(), cy, 12, ch))
         {
             draggingBar = true;
+            return;
+        }
+
+        if (farmView())
+        {
+            farmPanel.click(mx, my, button);
             return;
         }
 
@@ -1218,7 +1376,7 @@ public class GuiStorageSpaces extends GuiScreen
 
         if (tab == TAB_TOTAL && StorageData.spaces.isEmpty() && button == 0 && StorageUI.inside(mx, my, px + pw / 2 - 80, cy + ch / 2 + 10, 160, 20))
         {
-            openTab(-3);
+            openTab(TAB_NEW);
         }
     }
 
@@ -1304,7 +1462,7 @@ public class GuiStorageSpaces extends GuiScreen
                 }
                 else
                 {
-                    rename.setText(space() != null ? space().name : "");
+                    rename.setText(area() != null ? area().name : "");
                 }
 
                 rename.setFocused(false);
@@ -1342,7 +1500,7 @@ public class GuiStorageSpaces extends GuiScreen
         }
 
         // Ctrl+F or / jumps to the search box.
-        if ((key == Keyboard.KEY_F && KirUtil.ctrlDown() || key == Keyboard.KEY_SLASH) && scrollable() && !viewName().equals("Spaces"))
+        if ((key == Keyboard.KEY_F && KirUtil.ctrlDown() || key == Keyboard.KEY_SLASH) && searchable())
         {
             search.setFocused(true);
             return;
@@ -1397,7 +1555,7 @@ public class GuiStorageSpaces extends GuiScreen
     {
         StorageUI.refresh();
 
-        if (tab >= 0 && space() == null)
+        if (tab >= 0 && area() == null)
         {
             openTab(TAB_TOTAL);
         }
@@ -1462,8 +1620,8 @@ public class GuiStorageSpaces extends GuiScreen
         }
 
         StorageData.Space s = space();
-        StorageData.Stats st = tab == TAB_SETTINGS ? null : StorageSpacesMod.cachedStats(s);
-        String title = tab == TAB_SETTINGS ? "Settings" : (s != null ? s.name : "All Storage");
+        StorageData.Stats st = tab == TAB_SETTINGS || farmSection ? null : StorageSpacesMod.cachedStats(s);
+        String title = tab == TAB_SETTINGS ? "Settings" : (farmSection ? farmPanel.title() : s != null ? s.name : "All Storage");
         StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, title, pw - 230), px + 8, py + 6, StorageUI.LABEL);
         List tips = new ArrayList();
 
@@ -1479,6 +1637,15 @@ public class GuiStorageSpaces extends GuiScreen
         if (tab == TAB_SETTINGS)
         {
             drawSettings();
+        }
+        else if (farmSection)
+        {
+            farmPanel.draw(mx, my, tips);
+
+            if (scrollable())
+            {
+                drawScrollbar();
+            }
         }
         else if (tab == TAB_TOTAL && StorageData.spaces.isEmpty())
         {
@@ -1545,12 +1712,16 @@ public class GuiStorageSpaces extends GuiScreen
         {
             foot = source(st);
         }
+        else if (farmView())
+        {
+            foot = farmPanel.source();
+        }
         else
         {
             foot = "Keys: " + Keyboard.getKeyName(KirCompat.keyCode(StorageSpacesMod.KEY_MENU)) + " menu, " + Keyboard.getKeyName(KirCompat.keyCode(StorageSpacesMod.KEY_SELECT)) + " select (Options > Controls)";
         }
 
-        StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, foot, pw - 16), px + 8, py + ph - 12, StorageUI.MUTED);
+        StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, foot, footerRight() - px - 12), px + 8, py + ph - 12, StorageUI.MUTED);
 
         if (over != hovered)
         {

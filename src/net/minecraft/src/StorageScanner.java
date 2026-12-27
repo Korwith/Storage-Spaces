@@ -230,6 +230,46 @@ public final class StorageScanner
 //#endif
     }
 
+    /** The file a chunk is saved in, in a dimension's folder. */
+    static File chunkFile(File dir, int cx, int cz)
+    {
+//#if MC < b1.3
+        // Alpha keeps each chunk in a gzipped file of its own (McRegion came with Beta 1.3), named as its
+        // ChunkLoader names it.
+        return new File(dir, Integer.toString(cx & 63, 36) + "/" + Integer.toString(cz & 63, 36) + "/c." + Integer.toString(cx, 36) + "." + Integer.toString(cz, 36) + ".dat");
+//#else
+        // McRegion (.mcr) before 1.2, Anvil (.mca) from 1.2.
+        return new File(dir, "region/r." + (cx >> 5) + "." + (cz >> 5) + StorageCompat.REGION_EXTENSION);
+//#endif
+    }
+
+    /** A saved chunk's Level tag, or null if it isn't saved. Fails on one being written or a damaged region. */
+    static NBTTagCompound readLevel(File dir, int cx, int cz) throws java.io.IOException
+    {
+        File file = chunkFile(dir, cx, cz);
+
+        // RegionFileCache would create a missing file.
+        if (!file.exists())
+        {
+            return null;
+        }
+
+//#if MC < b1.3
+        DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(new java.io.FileInputStream(file))));
+//#else
+        DataInputStream in = RegionFileCache.getChunkInputStream(dir, cx, cz);
+
+        if (in == null)
+        {
+            return null;
+        }
+//#endif
+
+        NBTTagCompound root = StorageCompat.readNBT(in);
+        in.close();
+        return root.getCompoundTag("Level");
+    }
+
     /**
      * Reads containers of unloaded chunks from the save's region files, every 20 seconds (sooner
      * when poked). Only reads files: no world state is touched from this thread.
@@ -273,6 +313,7 @@ public final class StorageScanner
 
                 lastRun = System.currentTimeMillis();
                 List work = readAll ? everyChunk() : unloaded;
+                StorageFarmScanner.readSave(this);
 
                 if (work == null)
                 {
@@ -311,9 +352,15 @@ public final class StorageScanner
             return work;
         }
 
+        /** The save's folder of a dimension's chunks. */
+        File dimDir(int dim)
+        {
+            return dim == 0 ? saveDir : new File(saveDir, "DIM" + dim);
+        }
+
         void readJob(int[] job, List chunks)
         {
-            File dir = job[0] == 0 ? saveDir : new File(saveDir, "DIM" + job[0]);
+            File dir = dimDir(job[0]);
             Result res = new Result();
             res.dim = job[0];
             res.area = new int[] {job[1], job[2], job[3], job[4], job[5], job[6]};
@@ -323,40 +370,20 @@ public final class StorageScanner
             for (int i = 0; i < chunks.size(); i++)
             {
                 int[] c = (int[])chunks.get(i);
-//#if MC < b1.3
-                // Alpha keeps each chunk in a gzipped file of its own (McRegion came with Beta 1.3), named as its
-                // ChunkLoader names it.
-                File region = new File(dir, Integer.toString(c[0] & 63, 36) + "/" + Integer.toString(c[1] & 63, 36) + "/c." + Integer.toString(c[0], 36) + "." + Integer.toString(c[1], 36) + ".dat");
-//#else
-                // McRegion (.mcr) before 1.2, Anvil (.mca) from 1.2.
-                File region = new File(dir, "region/r." + (c[0] >> 5) + "." + (c[1] >> 5) + StorageCompat.REGION_EXTENSION);
-//#endif
-
-                // RegionFileCache would create a missing file.
-                if (!region.exists())
-                {
-                    continue;
-                }
 
                 try
                 {
-//#if MC < b1.3
-                    DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(new java.io.FileInputStream(region))));
-//#else
-                    DataInputStream in = RegionFileCache.getChunkInputStream(dir, c[0], c[1]);
+                    NBTTagCompound level = readLevel(dir, c[0], c[1]);
 
-                    if (in == null)
+                    if (level == null)
                     {
                         continue;
                     }
-//#endif
 
-                    NBTTagCompound root = StorageCompat.readNBT(in);
-                    in.close();
-                    long time = region.lastModified();
+                    long time = chunkFile(dir, c[0], c[1]).lastModified();
                     res.time = Math.min(res.time, time);
                     res.chunks.add(Long.valueOf(StorageData.chunkKey(c[0], c[1])));
-                    readChunk(root.getCompoundTag("Level"), job, time, res.found);
+                    readChunk(level, job, time, res.found);
                 }
                 catch (Exception e)
                 {

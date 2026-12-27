@@ -1,6 +1,7 @@
 # Storage Spaces
 A plugin for the vanilla enhancement mod (Kirmod) for Minecraft Alpha 1.1.2_01, Alpha 1.2.6, Beta 1.6.6, Beta 1.7.3, 1.0,
-1.1, 1.2.3, 1.2.5, 1.3.2, 1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.8.8 and 1.8.9: name areas of the world that hold chests and see what is in them, added up per area and over all of them.
+1.1, 1.2.3, 1.2.5, 1.3.2, 1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.8.8 and 1.8.9: name areas of the world that hold chests and see what is in them, added up per area and over all of them. It can also
+index farms: what is planted and how far it has grown.
 
 [![Download](https://img.shields.io/badge/Download-latest%20builds-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Korwith/Storage-Spaces/tree/downloads)
 [![Releases](https://img.shields.io/badge/Releases-tagged-1f6feb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Korwith/Storage-Spaces/releases)
@@ -12,6 +13,25 @@ Install Kirmod (1.40 or later) for your Minecraft version first (see Kirmod's RE
 
 On **Alpha 1.1.2_01 and Alpha 1.2.6**, add it as a **jar mod** instead, like Kirmod: Alpha's ModLoader only loads
 mods inside the game jar.
+
+## Farms
+
+The **Farms >** button at the bottom right of the Storage Spaces screen (I) turns the same screen to your farms, and
+**Storage >** turns it back. There the tabs along the top are farms, and **+** selects the area of a new one the same way
+as a storage space.
+
+- **Planted, Growth and Ready** bars for each farm and for all of them: how many plots have a crop, how far the crops
+  have grown on average, and how many can be harvested.
+- **Farms**: every farm in a list, with its bar. **Crops**: each kind of crop. **Stages**: how many plants are at each
+  stage of growth. **Info**: the area, dry farmland, how much has grown since the last harvest, and the farm's buttons.
+- Counts wheat, sugar cane and cactus (by height), and from the versions that have them pumpkins and melons (their stems'
+  growth; the fruit is what is ready), nether wart, cocoa, carrots and potatoes, and modded crops made like wheat.
+- Nothing has to be opened, on servers too: crops are read from the chunks around you. In singleplayer the other
+  chunks are read from the save; on a server they stay as you last saw them.
+
+To turn farms off, press **Farms: On** at the bottom of the Settings tab (or Farms in Kirmod's Storage Spaces tab). They are
+then neither scanned nor shown, and are kept for when they are turned on again. Farms are saved apart from the storage
+spaces, in `config/StorageSpaces/farms/`.
 
 ## Building
 
@@ -86,6 +106,9 @@ Storage Spaces' own classes.
   `StorageReflectionNames`; a name the version doesn't have fails the layout (and so CI). `ci/layout.py
   --lenient-names` only warns, for porting to a new version.
 - `KirEdition.MC_VERSION` is the version being built.
+- Farms are in classes of their own: `StorageFarms` (data and files), `StorageFarmScanner` (counting) and
+  `StorageFarmPanel` (the views `GuiStorageSpaces` shows). Crops are told apart by block id, which is the same in every
+  version; `StorageFarms.maxStage` says which crops a version has.
 
 ### The Minecraft versions
 

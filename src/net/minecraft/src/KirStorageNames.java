@@ -9,11 +9,12 @@ final class KirStorageNames
     static final String LOCATE = "Locate";
     static final String SELECTION = "Selection";
     static final String LOOK = "Charts";
+    static final String FARMS = "Farms";
 
     private KirStorageNames() {}
 
     static boolean isGroup(String category)
     {
-        return COUNTING.equals(category) || WORLD.equals(category) || LOCATE.equals(category) || SELECTION.equals(category) || LOOK.equals(category);
+        return COUNTING.equals(category) || WORLD.equals(category) || LOCATE.equals(category) || SELECTION.equals(category) || LOOK.equals(category) || FARMS.equals(category);
     }
 }

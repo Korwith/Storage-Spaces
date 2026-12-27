@@ -148,6 +148,18 @@ final class StorageSpacesMod
         }
     }
 
+    /** Turns the farm section on or off. Off, nothing scans or draws farms; they are kept for when it is on again. */
+    static void setFarms(boolean on)
+    {
+        StorageData.farms = on;
+        StorageFarmScanner.clear();
+
+        if (!on && StorageSelection.active && StorageSelection.farm)
+        {
+            StorageSelection.cancel(ModLoader.getMinecraftInstance());
+        }
+    }
+
     /** Spaces were added, moved or removed: tell the scanner and scan right away. */
     public static void spacesChanged()
     {
@@ -260,6 +272,7 @@ final class StorageSpacesMod
             StorageSelection.cancel(mc);
             clearLocate();
             StorageData.switchWorld(key);
+            StorageFarms.switchWorld(key);
             spacesChanged();
         }
 
@@ -270,6 +283,11 @@ final class StorageSpacesMod
         while ((res = (StorageScanner.Result)StorageScanner.results.poll()) != null)
         {
             StorageData.merge(res);
+        }
+
+        if (StorageData.farms)
+        {
+            StorageFarmScanner.tick(mc);
         }
 
         frame++;
@@ -289,10 +307,12 @@ final class StorageSpacesMod
 
         updateLocate();
 
-        if (StorageData.dirty && now - lastSave > 30000L)
+        if (now - lastSave > 30000L)
         {
+            // Each only writes if something changed.
             lastSave = now;
             StorageData.saveWorld();
+            StorageFarms.save();
         }
 
         tickMarker(mc);

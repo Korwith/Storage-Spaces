@@ -4,8 +4,8 @@ import java.util.Iterator;
 import org.lwjgl.input.Keyboard;
 
 /**
- * Names a newly selected Storage Space. Shows its size and how many containers are in it, and can
- * shrink the box to just the containers inside.
+ * Names a newly selected Storage Space, or farm. Shows its size and how many containers (plots) are in it, and can
+ * shrink the box to just those inside.
  */
 public class GuiStorageName extends GuiScreen
 {
@@ -15,17 +15,23 @@ public class GuiStorageName extends GuiScreen
     /** The Enter press that confirmed the selection may still be queued for this screen. */
     private final long openedAt = System.currentTimeMillis();
     private final int dim;
+    private final boolean farm;
     private int[] box;
     private GuiTextField name;
     private int px;
     private int py;
     private int pw = 236;
     private int ph = 132;
+    /** Containers in the box, or a farm's plots, and how many of those are planted. */
     private int containers;
+    private int planted;
+    /** A farm's box around its crops, or null when there are none or the box is too big to look through. */
+    private int[] crops;
 
-    public GuiStorageName(int dim, int[] box)
+    public GuiStorageName(int dim, int[] box, boolean farm)
     {
         this.dim = dim;
+        this.farm = farm;
         this.box = box;
     }
 
@@ -34,19 +40,35 @@ public class GuiStorageName extends GuiScreen
         Keyboard.enableRepeatEvents(true);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
-        String old = name != null ? name.getText() : StorageData.uniqueName("Storage");
+        String old = name != null ? name.getText() : defaultName();
         name = StorageUI.textField(mc.fontRenderer, px + 10, py + 30, pw - 20, 16);
         KirCompat.setMaxLength(name, 40);
         name.setText(old);
         name.setFocused(true);
         KirCompat.buttons(this).clear();
         int bw = (pw - 20 - 8) / 3;
-        KirCompat.buttons(this).add(new StorageUI.ThemedButton(0, px + 10, py + ph - 52, pw - 20, 20, "Shrink to Containers"));
+        KirCompat.buttons(this).add(new StorageUI.ThemedButton(0, px + 10, py + ph - 52, pw - 20, 20, farm ? "Shrink to Crops" : "Shrink to Containers"));
         KirCompat.buttons(this).add(new StorageUI.ThemedButton(1, px + 10, py + ph - 28, bw, 20, "Create"));
         KirCompat.buttons(this).add(new StorageUI.ThemedButton(2, px + 10 + bw + 4, py + ph - 28, bw, 20, "Reselect"));
         KirCompat.buttons(this).add(new StorageUI.ThemedButton(3, px + 10 + (bw + 4) * 2, py + ph - 28, bw, 20, "Cancel"));
-        containers = StorageSelection.countContainers(mc.theWorld, box);
+        if (farm)
+        {
+            int[] s = StorageFarmScanner.survey(mc.theWorld, box, 2000000L);
+            containers = s != null ? s[1] : -1;
+            planted = s != null ? s[0] : 0;
+            crops = s != null && s[1] > 0 ? new int[] {s[2], Math.max(0, s[3]), s[4], s[5], Math.min(255, s[6]), s[7]} : null;
+        }
+        else
+        {
+            containers = StorageSelection.countContainers(mc.theWorld, box);
+        }
+
         ((GuiButton)KirCompat.buttons(this).get(0)).enabled = containers > 0;
+    }
+
+    private String defaultName()
+    {
+        return farm ? StorageFarms.uniqueName("Farm") : StorageData.uniqueName("Storage");
     }
 
     public void onGuiClosed()
@@ -72,7 +94,7 @@ public class GuiStorageName extends GuiScreen
         }
         else if (b.id == 2)
         {
-            StorageSelection.start(mc, null);
+            StorageSelection.start(mc, null, farm);
             StorageSelection.corners[0] = new int[] {box[0], box[1], box[2]};
             StorageSelection.corners[1] = new int[] {box[3], box[4], box[5]};
             mc.displayGuiScreen(null);
@@ -86,6 +108,12 @@ public class GuiStorageName extends GuiScreen
     /** Fits the box around the containers in it. */
     private void shrink()
     {
+        if (farm)
+        {
+            box = crops != null ? crops : box;
+            return;
+        }
+
         int[] b = null;
 
         for (int cx = box[0] >> 4; cx <= box[3] >> 4; cx++)
@@ -133,13 +161,21 @@ public class GuiStorageName extends GuiScreen
 
         if (n.length() == 0)
         {
-            n = StorageData.uniqueName("Storage");
+            n = defaultName();
+        }
+
+        if (farm)
+        {
+            StorageFarms.Farm f = StorageFarms.add(n, dim, box);
+            StorageFarms.save();
+            mc.displayGuiScreen(new GuiStorageSpaces(f.id, true));
+            return;
         }
 
         StorageData.Space s = StorageData.addSpace(n, dim, new int[] {box[0], box[1], box[2]}, new int[] {box[3], box[4], box[5]});
         StorageSpacesMod.spacesChanged();
         StorageData.saveWorld();
-        mc.displayGuiScreen(new GuiStorageSpaces(s.id));
+        mc.displayGuiScreen(new GuiStorageSpaces(s.id, false));
     }
 
     protected void keyTyped(char c, int key)
@@ -189,12 +225,18 @@ public class GuiStorageName extends GuiScreen
     {
         drawDefaultBackground();
         StorageUI.panel(px, py, px + pw, py + ph);
-        StorageUI.text(mc.fontRenderer, "New Storage Space", px + 10, py + 8, StorageUI.LABEL);
+        StorageUI.text(mc.fontRenderer, farm ? "New Farm" : "New Storage Space", px + 10, py + 8, StorageUI.LABEL);
         StorageUI.text(mc.fontRenderer, "Name", px + 10, py + 20, StorageUI.MUTED);
         name.drawTextBox();
         String size = (box[3] - box[0] + 1) + " x " + (box[4] - box[1] + 1) + " x " + (box[5] - box[2] + 1) + " in the " + StorageData.dimName(dim);
         StorageUI.text(mc.fontRenderer, size, px + 10, py + 52, StorageUI.LABEL);
         String found = containers + " container" + (containers == 1 ? "" : "s") + " inside (" + StorageData.CONTAINER_NAMES[StorageData.containers].replace("+ ", "chests + ").toLowerCase() + ")";
+
+        if (farm)
+        {
+            found = containers < 0 ? "Too big to count the crops here" : containers + " plot" + (containers == 1 ? "" : "s") + " inside, " + planted + " planted";
+        }
+
         StorageUI.text(mc.fontRenderer, StorageUI.fit(mc.fontRenderer, found, pw - 20), px + 10, py + 64, containers > 0 ? StorageUI.GOOD : StorageUI.BAD);
         super.drawScreen(mx, my, partialTicks);
     }

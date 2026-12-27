@@ -59,6 +59,8 @@ public class StorageData
     public static int chartBy = 1;
     /** Charts: 0 items, 1 slots. */
     public static int chartMeasure = 0;
+    /** The farm section (StorageFarms): off, farms aren't scanned or shown anywhere, but are kept. */
+    public static boolean farms = true;
 
     // ---------------------------------------------------------------- world data
 
@@ -842,6 +844,7 @@ public class StorageData
                     else if (k.equals("showEmpty")) showEmpty = v != 0;
                     else if (k.equals("chartBy")) chartBy = clamp(v, 0, 1);
                     else if (k.equals("chartMeasure")) chartMeasure = clamp(v, 0, 1);
+                    else if (k.equals("farms")) farms = v != 0;
                 }
                 catch (NumberFormatException e)
                 {
@@ -882,6 +885,7 @@ public class StorageData
             out.println("showEmpty=" + showEmpty);
             out.println("chartBy=" + chartBy);
             out.println("chartMeasure=" + chartMeasure);
+            out.println("farms=" + farms);
             out.close();
         }
         catch (Exception e)
